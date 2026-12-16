@@ -567,8 +567,16 @@ def api_sync_health():
     today_entry = ensure_day(today.isoformat())
     yest_entry = ensure_day(yesterday.isoformat())
 
-    if (v := _num(data.get("steps_today"))) is not None:
-        today_entry["steps"] = max(0, int(v))
+    z_steps = _num(data.get("steps_zepp"))
+    i_steps = _num(data.get("steps_iphone"))
+    all_steps = _num(data.get("steps_today"))
+    if z_steps is not None and z_steps > 0:
+        today_entry["steps"] = int(z_steps)
+    elif i_steps is not None and i_steps > 0:
+        today_entry["steps"] = int(i_steps)
+    elif all_steps is not None:
+        today_entry["steps"] = max(0, int(all_steps))
+
     if (v := _num(data.get("steps_yesterday"))) is not None:
         yest_entry["steps"] = max(0, int(v))
     if (v := _num(data.get("walk_today_km"))) is not None:
@@ -645,8 +653,21 @@ def api_sync_health():
             d_entry["distance_km"] = wr_clean
             d_entry["walk_km"] = max(0.0, round(wr_clean - float(d_entry.get("run_km", 0.0) or 0.0), 2))
 
-    if (wr := _num(data.get("walk_run_today_km"))) is not None:
-        wr_clean = max(0.0, round(wr, 2))
+    wr_zepp = _num(data.get("walk_run_zepp_km"))
+    wr_iphone = _num(data.get("walk_run_iphone_km"))
+    wr_all = _num(data.get("walk_run_today_km"))
+    wr_eff = None
+    if wr_zepp is not None and wr_zepp > today_entry["run_km"] + 0.05:
+        wr_eff = wr_zepp
+    elif wr_iphone is not None and wr_iphone > 0:
+        wr_eff = wr_iphone
+    elif wr_all is not None:
+        wr_eff = wr_all
+    elif wr_zepp is not None:
+        wr_eff = wr_zepp
+
+    if wr_eff is not None:
+        wr_clean = max(0.0, round(wr_eff, 2))
         today_entry["distance_km"] = wr_clean
         if _num(data.get("walk_today_km")) is None:
             today_entry["walk_km"] = max(0.0, round(wr_clean - today_entry["run_km"], 2))
