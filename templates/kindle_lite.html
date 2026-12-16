@@ -40,17 +40,17 @@
   <table>
     <tr>
       <td style="width:50%;">
-        <div class="lbl">Weekly Running (Zepp)</div>
-        <div class="big">{{ "%.1f"|format(m.run_week_km) }} <span style="font-size:14px;">/ {{ "%.0f"|format(m.run_goal_weekly_km) }} km</span></div>
-        {% set rpct = ((m.run_week_km / m.run_goal_weekly_km) * 100)|int if m.run_goal_weekly_km > 0 else 0 %}
-        <div class="bar-wrap"><div class="bar-fill" style="width:{{ [100, rpct]|min }}%;"></div></div>
-        <div class="muted" style="margin-top:6px;">Month: {{ "%.1f"|format(m.run_month_km) }} km | Workouts: {{ m.workouts_week }}/{{ m.workout_goal_weekly }} | Sleep: {{ "%.1f"|format(m.sleep_hours) }}h</div>
+        <div class="lbl">Today's Activity</div>
+        <div class="big">{{ "{:,}".format(m.steps_today) }} <span style="font-size:14px;">steps</span></div>
+        <div style="font-weight:bold; margin-top:4px;">Walk: {{ "%.1f"|format(m.walk_today_km) }} km | Run: {{ "%.1f"|format(m.run_today_km) }} km</div>
+        <div class="muted" style="margin-top:4px;">Cycle: {{ "%.1f"|format(m.cycle_today_km) }} km | Workouts: {{ m.workouts_today }}</div>
       </td>
       <td style="width:50%;">
-        <div class="lbl">Steps &amp; Movement</div>
-        <div class="big">{{ "{:,}".format(m.steps_today) }} <span style="font-size:14px;">today</span></div>
-        <div style="font-weight:bold; margin-top:4px;">2-Day Total: {{ "{:,}".format(m.steps_2_days) }} steps</div>
-        <div class="muted" style="margin-top:4px;">7-Day Avg: {{ "{:,}".format(m.steps_7_days_avg) }} / day (Goal: {{ "{:,}".format(m.step_goal_daily) }})</div>
+        <div class="lbl">Week / Month Activity</div>
+        <div class="big">{{ "%.1f"|format(m.run_week_km) }} <span style="font-size:14px;">/ {{ "%.1f"|format(m.run_month_km) }} km run</span></div>
+        {% set rpct = ((m.run_week_km / m.run_goal_weekly_km) * 100)|int if m.run_goal_weekly_km > 0 else 0 %}
+        <div class="bar-wrap"><div class="bar-fill" style="width:{{ [100, rpct]|min }}%;"></div></div>
+        <div class="muted" style="margin-top:6px;">Steps: {{ "{:,}".format(m.steps_week) }} W / {{ "{:,}".format(m.steps_month) }} M | Walk: {{ "%.1f"|format(m.walk_week_km) }} / {{ "%.1f"|format(m.walk_month_km) }} km | Cycle: {{ "%.1f"|format(m.cycle_week_km) }} / {{ "%.1f"|format(m.cycle_month_km) }} km | Workouts: {{ m.workouts_week }} / {{ m.workouts_month }}</div>
       </td>
     </tr>
   </table>

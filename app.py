@@ -21,6 +21,20 @@ KINDLE_TOKEN = os.environ.get("KINDLE_TOKEN", "").strip()
 EFFECTIVE_API_KEY = API_KEY or "dev-kindle-key"
 
 
+def _num(val: Any) -> float | None:
+    if val is None or isinstance(val, bool):
+        return None
+    if isinstance(val, (int, float)):
+        return float(val)
+    s = str(val).strip().replace(",", "")
+    if not s:
+        return None
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
 def _extract_api_key() -> str:
     header_key = request.headers.get("X-API-Key", "").strip()
     if header_key:
@@ -95,10 +109,12 @@ def board_png():
     if not _check_kindle_token():
         return Response("Forbidden", status=403, mimetype="text/plain")
     state = storage.load_state()
+    prev_iv_err = (state.get("intervals") or {}).get("last_error")
     _, intel_updated = refresh_intel_if_needed(state)
     iv_updated, _ = sync_intervals_if_needed(state)
     strava_updated, _ = sync_strava_if_needed(state)
-    if intel_updated or iv_updated or strava_updated:
+    iv_err_changed = (state.get("intervals") or {}).get("last_error") != prev_iv_err
+    if intel_updated or iv_updated or strava_updated or iv_err_changed:
         storage.save_state(state)
     metrics = compute_metrics(state)
     profile = state.get("profile", {})
@@ -131,9 +147,19 @@ def kindle_lite():
     if not _check_kindle_token():
         return Response("Forbidden: append ?token=YOUR_KINDLE_TOKEN", status=403, mimetype="text/plain")
     state = storage.load_state()
+    prev_iv_err = (state.get("intervals") or {}).get("last_error")
+    _, intel_updated = refresh_intel_if_needed(state)
+    iv_updated, _ = sync_intervals_if_needed(state)
+    strava_updated, _ = sync_strava_if_needed(state)
+    iv_err_changed = (state.get("intervals") or {}).get("last_error") != prev_iv_err
+    if intel_updated or iv_updated or strava_updated or iv_err_changed:
+        storage.save_state(state)
     metrics = compute_metrics(state)
     profile = state.get("profile", {})
-    refresh_seconds = int(request.args.get("refresh", profile.get("refresh_seconds", 600)))
+    try:
+        refresh_seconds = int(request.args.get("refresh", profile.get("refresh_seconds", 600)))
+    except ValueError:
+        refresh_seconds = 600
     token_q = request.args.get("token", "").strip()
     png_page_url = "/" + (f"?token={token_q}" if token_q else "")
     return render_template(
@@ -160,7 +186,8 @@ def manage_page():
 def api_get_state():
     state = storage.load_state()
     _, intel_updated = refresh_intel_if_needed(state)
-    if intel_updated:
+    iv_updated, _ = sync_intervals_if_needed(state)
+    if intel_updated or iv_updated:
         storage.save_state(state)
     metrics = compute_metrics(state)
     metrics_json = {k: v for k, v in metrics.items() if k != "now"}
@@ -190,7 +217,12 @@ def api_intervals_config():
     state = storage.load_state()
     iv = state.setdefault("intervals", {})
     iv["api_key"] = str(data.get("api_key", "")).strip()
-    ok, msg = sync_intervals_if_needed(state, force=True) if iv["api_key"] else (True, "Disconnected")
+    if iv["api_key"]:
+        ok, msg = sync_intervals_if_needed(state, force=True)
+    else:
+        iv["last_sync_at"] = None
+        iv["last_error"] = None
+        ok, msg = True, "Disconnected"
     storage.save_state(state)
     return jsonify({"ok": ok, "message": msg})
 
@@ -322,19 +354,6 @@ def api_sync_health():
             {"steps": 0, "walk_km": 0.0, "distance_km": 0.0, "run_km": 0.0, "cycle_km": 0.0, "active_cal": 0, "workouts": 0},
         )
 
-    def _num(val: Any) -> float | None:
-        if val is None or isinstance(val, bool):
-            return None
-        if isinstance(val, (int, float)):
-            return float(val)
-        s = str(val).strip().replace(",", "")
-        if not s:
-            return None
-        try:
-            return float(s)
-        except ValueError:
-            return None
-
     # Optional multi-day array
     if isinstance(data.get("days"), list):
         for item in data["days"]:
@@ -379,37 +398,34 @@ def api_sync_health():
     if (v := _num(data.get("workouts_today"))) is not None:
         today_entry["workouts"] = max(0, int(v))
 
+    today_str = today.isoformat()
     current_ym = today.strftime("%Y-%m")
-    if (v := _num(data.get("steps_week"))) is not None:
-        health["weekly_steps_override"] = {"iso_week": current_iso_week, "steps": max(0, int(v))}
-    if (v := _num(data.get("steps_month"))) is not None:
-        health["monthly_steps_override"] = {"ym": current_ym, "steps": max(0, int(v))}
-    if (v := _num(data.get("walk_week_km"))) is not None:
-        health["weekly_walk_override"] = {"iso_week": current_iso_week, "km": max(0.0, round(v, 2))}
-    if (v := _num(data.get("walk_month_km"))) is not None:
-        health["monthly_walk_override"] = {"ym": current_ym, "km": max(0.0, round(v, 2))}
-    if (v := _num(data.get("distance_week_km"))) is not None:
-        health["weekly_distance_override"] = {"iso_week": current_iso_week, "km": max(0.0, round(v, 2))}
-    if (v := _num(data.get("distance_month_km"))) is not None:
-        health["monthly_distance_override"] = {"ym": current_ym, "km": max(0.0, round(v, 2))}
-    if (v := _num(data.get("run_week_km"))) is not None:
-        health["weekly_run_override"] = {
-            "iso_week": current_iso_week,
-            "km": max(0.0, round(v, 2)),
-        }
-    if (v := _num(data.get("run_month_km"))) is not None:
-        health["monthly_run_override"] = {"ym": current_ym, "km": max(0.0, round(v, 2))}
-    if (v := _num(data.get("cycle_week_km"))) is not None:
-        health["weekly_cycle_override"] = {"iso_week": current_iso_week, "km": max(0.0, round(v, 2))}
-    if (v := _num(data.get("cycle_month_km"))) is not None:
-        health["monthly_cycle_override"] = {"ym": current_ym, "km": max(0.0, round(v, 2))}
-    if (v := _num(data.get("workouts_week"))) is not None:
-        health["workouts_week_override"] = {
-            "iso_week": current_iso_week,
-            "count": max(0, int(v)),
-        }
-    if (v := _num(data.get("workouts_month"))) is not None:
-        health["workouts_month_override"] = {"ym": current_ym, "count": max(0, int(v))}
+    today_walk_eff = today_entry["walk_km"] if (today_entry["walk_km"] > 0 or today_entry["distance_km"] <= 0) else today_entry["distance_km"]
+    today_dist_eff = today_entry["distance_km"] if today_entry["distance_km"] > 0 else round(today_walk_eff + today_entry["run_km"], 2)
+
+    override_specs = [
+        ("steps_week", "weekly_steps_override", "iso_week", current_iso_week, "steps", True, today_entry["steps"]),
+        ("steps_month", "monthly_steps_override", "ym", current_ym, "steps", True, today_entry["steps"]),
+        ("walk_week_km", "weekly_walk_override", "iso_week", current_iso_week, "km", False, today_walk_eff),
+        ("walk_month_km", "monthly_walk_override", "ym", current_ym, "km", False, today_walk_eff),
+        ("distance_week_km", "weekly_distance_override", "iso_week", current_iso_week, "km", False, today_dist_eff),
+        ("distance_month_km", "monthly_distance_override", "ym", current_ym, "km", False, today_dist_eff),
+        ("run_week_km", "weekly_run_override", "iso_week", current_iso_week, "km", False, today_entry["run_km"]),
+        ("run_month_km", "monthly_run_override", "ym", current_ym, "km", False, today_entry["run_km"]),
+        ("cycle_week_km", "weekly_cycle_override", "iso_week", current_iso_week, "km", False, today_entry["cycle_km"]),
+        ("cycle_month_km", "monthly_cycle_override", "ym", current_ym, "km", False, today_entry["cycle_km"]),
+        ("workouts_week", "workouts_week_override", "iso_week", current_iso_week, "count", True, today_entry["workouts"]),
+        ("workouts_month", "workouts_month_override", "ym", current_ym, "count", True, today_entry["workouts"]),
+    ]
+    for field_in, ov_key, p_key, p_val, val_key, is_int, anchor_today in override_specs:
+        if (v := _num(data.get(field_in))) is not None:
+            clean_val = max(0, int(v)) if is_int else max(0.0, round(v, 2))
+            health[ov_key] = {
+                p_key: p_val,
+                val_key: clean_val,
+                "anchor_date": today_str,
+                "anchor_today": anchor_today,
+            }
 
     # Prune logs older than 60 days to keep state compact
     cutoff = (today - timedelta(days=60)).isoformat()
@@ -457,16 +473,16 @@ def api_update_health_targets():
     data = request.get_json(silent=True) or {}
     state = storage.load_state()
     health = state["health"]
-    if data.get("step_goal_daily") is not None:
-        health["step_goal_daily"] = max(500, int(float(data["step_goal_daily"])))
-    if data.get("run_goal_weekly_km") is not None:
-        health["run_goal_weekly_km"] = max(0.5, round(float(data["run_goal_weekly_km"]), 1))
-    if data.get("run_goal_monthly_km") is not None:
-        health["run_goal_monthly_km"] = max(1.0, round(float(data["run_goal_monthly_km"]), 1))
-    if data.get("workout_goal_weekly") is not None:
-        health["workout_goal_weekly"] = max(1, int(float(data["workout_goal_weekly"])))
-    if data.get("sleep_goal_hours") is not None:
-        health["sleep_goal_hours"] = max(4.0, round(float(data["sleep_goal_hours"]), 1))
+    if (v := _num(data.get("step_goal_daily"))) is not None:
+        health["step_goal_daily"] = max(500, int(v))
+    if (v := _num(data.get("run_goal_weekly_km"))) is not None:
+        health["run_goal_weekly_km"] = max(0.5, round(v, 1))
+    if (v := _num(data.get("run_goal_monthly_km"))) is not None:
+        health["run_goal_monthly_km"] = max(1.0, round(v, 1))
+    if (v := _num(data.get("workout_goal_weekly"))) is not None:
+        health["workout_goal_weekly"] = max(1, int(v))
+    if (v := _num(data.get("sleep_goal_hours"))) is not None:
+        health["sleep_goal_hours"] = max(4.0, round(v, 1))
     storage.save_state(state)
     return jsonify({"ok": True})
 
@@ -560,12 +576,14 @@ def api_save_goals():
         auto_src = data.get("auto_source") or None
         if auto_src == "manual":
             auto_src = None
+        cur_v = _num(data.get("current"))
+        tgt_v = _num(data.get("target"))
         state["goals"].append(
             {
                 "id": new_id("g"),
                 "title": title[:60],
-                "current": float(data.get("current", 0) or 0),
-                "target": max(0.1, float(data.get("target", 10) or 10)),
+                "current": round(cur_v, 2) if cur_v is not None else 0.0,
+                "target": max(0.1, round(tgt_v, 2)) if tgt_v is not None else 10.0,
                 "unit": str(data.get("unit", ""))[:20],
                 "auto_source": auto_src,
             }
@@ -576,10 +594,10 @@ def api_save_goals():
             if g.get("id") == gid:
                 if data.get("title") is not None:
                     g["title"] = str(data["title"]).strip()[:60]
-                if data.get("current") is not None:
-                    g["current"] = float(data["current"])
-                if data.get("target") is not None:
-                    g["target"] = max(0.1, float(data["target"]))
+                if (cur_v := _num(data.get("current"))) is not None:
+                    g["current"] = round(cur_v, 2)
+                if (tgt_v := _num(data.get("target"))) is not None:
+                    g["target"] = max(0.1, round(tgt_v, 2))
                 if data.get("unit") is not None:
                     g["unit"] = str(data["unit"]).strip()[:20]
                 if "auto_source" in data:
@@ -650,10 +668,10 @@ def api_save_profile():
         profile["landscape"] = bool(data["landscape"])
     if data.get("density") in ("glance", "detailed"):
         profile["density"] = data["density"]
-    if data.get("refresh_seconds") is not None:
-        profile["refresh_seconds"] = max(60, min(86400, int(data["refresh_seconds"])))
-    if data.get("timezone_offset_minutes") is not None:
-        profile["timezone_offset_minutes"] = max(-720, min(840, int(data["timezone_offset_minutes"])))
+    if (v := _num(data.get("refresh_seconds"))) is not None:
+        profile["refresh_seconds"] = max(60, min(86400, int(v)))
+    if (v := _num(data.get("timezone_offset_minutes"))) is not None:
+        profile["timezone_offset_minutes"] = max(-720, min(840, int(v)))
 
     intel_changed = False
     if data.get("weather_city") is not None:
@@ -670,8 +688,8 @@ def api_save_profile():
         if new_rss and new_rss != profile.get("news_rss_url"):
             profile["news_rss_url"] = new_rss
             intel_changed = True
-    if data.get("intel_refresh_minutes") is not None:
-        profile["intel_refresh_minutes"] = max(15, min(1440, int(data["intel_refresh_minutes"])))
+    if (v := _num(data.get("intel_refresh_minutes"))) is not None:
+        profile["intel_refresh_minutes"] = max(15, min(1440, int(v)))
 
     if intel_changed:
         refresh_intel_if_needed(state, force=True)

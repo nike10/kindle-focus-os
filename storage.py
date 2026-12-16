@@ -296,71 +296,92 @@ def compute_metrics(state: dict[str, Any]) -> dict[str, Any]:
             }
         )
 
-    # Sum week-to-date and month-to-date from daily logs
-    steps_week_sum = 0
-    steps_month_sum = 0
-    walk_week_sum = 0.0
-    walk_month_sum = 0.0
-    dist_week_sum = 0.0
-    dist_month_sum = 0.0
-    run_week_sum = 0.0
-    run_month_sum = 0.0
-    cycle_week_sum = 0.0
-    cycle_month_sum = 0.0
-    workouts_week_sum = 0
-    workouts_month_sum = 0
-
+    # Parse valid daily logs once for period sums and anchored overrides
+    parsed_logs: list[tuple[Any, dict[str, Any]]] = []
     for date_str, raw in logs.items():
         try:
             d_obj = datetime.strptime(date_str, "%Y-%m-%d").date()
         except ValueError:
             continue
-        st = int(raw.get("steps", 0) or 0)
-        r_km = float(raw.get("run_km", 0.0) or 0.0)
-        w_km = float(raw.get("walk_km", 0.0) or 0.0)
-        c_km = float(raw.get("cycle_km", 0.0) or 0.0)
-        d_km = float(raw.get("distance_km", 0.0) or 0.0)
-        if w_km <= 0 and d_km > 0:
-            w_km = d_km
-        if d_km <= 0:
-            d_km = w_km + r_km
-        w_cnt = int(raw.get("workouts", 0) or 0)
+        parsed_logs.append((d_obj, raw))
 
-        if week_start <= d_obj <= today:
-            steps_week_sum += st
-            walk_week_sum += w_km
-            dist_week_sum += d_km
-            run_week_sum += r_km
-            cycle_week_sum += c_km
-            workouts_week_sum += w_cnt
-        if month_start <= d_obj <= today:
-            steps_month_sum += st
-            walk_month_sum += w_km
-            dist_month_sum += d_km
-            run_month_sum += r_km
-            cycle_month_sum += c_km
-            workouts_month_sum += w_cnt
+    def _entry_val(raw: dict[str, Any], field: str):
+        if field == "steps":
+            return int(raw.get("steps", 0) or 0)
+        if field == "walk_km":
+            w_km = float(raw.get("walk_km", 0.0) or 0.0)
+            d_km = float(raw.get("distance_km", 0.0) or 0.0)
+            return w_km if (w_km > 0 or d_km <= 0) else d_km
+        if field == "distance_km":
+            d_km = float(raw.get("distance_km", 0.0) or 0.0)
+            if d_km > 0:
+                return d_km
+            return _entry_val(raw, "walk_km") + float(raw.get("run_km", 0.0) or 0.0)
+        if field == "run_km":
+            return float(raw.get("run_km", 0.0) or 0.0)
+        if field == "cycle_km":
+            return float(raw.get("cycle_km", 0.0) or 0.0)
+        if field == "workouts":
+            return int(raw.get("workouts", 0) or 0)
+        return 0
+
+    def _sum_range(start_d, end_d, field: str, is_float: bool = False):
+        total = 0.0 if is_float else 0
+        for d_obj, raw in parsed_logs:
+            if start_d <= d_obj <= end_d:
+                total += _entry_val(raw, field)
+        return round(total, 2) if is_float else int(total)
+
+    steps_week_sum = _sum_range(week_start, today, "steps")
+    steps_month_sum = _sum_range(month_start, today, "steps")
+    walk_week_sum = _sum_range(week_start, today, "walk_km", is_float=True)
+    walk_month_sum = _sum_range(month_start, today, "walk_km", is_float=True)
+    dist_week_sum = _sum_range(week_start, today, "distance_km", is_float=True)
+    dist_month_sum = _sum_range(month_start, today, "distance_km", is_float=True)
+    run_week_sum = _sum_range(week_start, today, "run_km", is_float=True)
+    run_month_sum = _sum_range(month_start, today, "run_km", is_float=True)
+    cycle_week_sum = _sum_range(week_start, today, "cycle_km", is_float=True)
+    cycle_month_sum = _sum_range(month_start, today, "cycle_km", is_float=True)
+    workouts_week_sum = _sum_range(week_start, today, "workouts")
+    workouts_month_sum = _sum_range(month_start, today, "workouts")
 
     current_ym = today.strftime("%Y-%m")
 
-    def _override_val(key: str, period_key: str, period_val: str, val_key: str, base_val):
+    def _override_val(key: str, period_key: str, period_val: str, period_start, val_key: str, field: str, base_val):
         ov = health.get(key) or {}
         if ov.get(period_key) == period_val and ov.get(val_key) is not None:
-            return max(base_val, type(base_val)(ov[val_key]))
+            is_float = isinstance(base_val, float)
+            ov_val = float(ov[val_key]) if is_float else int(ov[val_key])
+            anchor_str = ov.get("anchor_date")
+            if anchor_str:
+                try:
+                    anchor_d = datetime.strptime(anchor_str, "%Y-%m-%d").date()
+                except ValueError:
+                    anchor_d = None
+                if anchor_d and period_start <= anchor_d <= today:
+                    raw_anchor = logs.get(anchor_str, {})
+                    anchor_now = _entry_val(raw_anchor, field)
+                    anchor_base = float(ov.get("anchor_today", 0) or 0) if is_float else int(ov.get("anchor_today", 0) or 0)
+                    delta_today = max(0.0 if is_float else 0, anchor_now - anchor_base)
+                    after_sum = _sum_range(anchor_d + timedelta(days=1), today, field, is_float=is_float)
+                    total = ov_val + delta_today + after_sum
+                    return round(total, 2) if is_float else int(total)
+                return round(ov_val, 2) if is_float else int(ov_val)
+            return max(base_val, ov_val)
         return base_val
 
-    steps_week = _override_val("weekly_steps_override", "iso_week", current_iso_week, "steps", steps_week_sum)
-    steps_month = _override_val("monthly_steps_override", "ym", current_ym, "steps", max(steps_month_sum, steps_week))
-    walk_week_km = _override_val("weekly_walk_override", "iso_week", current_iso_week, "km", walk_week_sum)
-    walk_month_km = _override_val("monthly_walk_override", "ym", current_ym, "km", max(walk_month_sum, walk_week_km))
-    run_week_km = _override_val("weekly_run_override", "iso_week", current_iso_week, "km", run_week_sum)
-    run_month_km = _override_val("monthly_run_override", "ym", current_ym, "km", max(run_month_sum, run_week_km))
-    dist_week_km = _override_val("weekly_distance_override", "iso_week", current_iso_week, "km", max(dist_week_sum, walk_week_km + run_week_km))
-    dist_month_km = _override_val("monthly_distance_override", "ym", current_ym, "km", max(dist_month_sum, dist_week_km, walk_month_km + run_month_km))
-    cycle_week_km = _override_val("weekly_cycle_override", "iso_week", current_iso_week, "km", cycle_week_sum)
-    cycle_month_km = _override_val("monthly_cycle_override", "ym", current_ym, "km", max(cycle_month_sum, cycle_week_km))
-    workouts_week = _override_val("workouts_week_override", "iso_week", current_iso_week, "count", workouts_week_sum)
-    workouts_month = _override_val("workouts_month_override", "ym", current_ym, "count", max(workouts_month_sum, workouts_week))
+    steps_week = _override_val("weekly_steps_override", "iso_week", current_iso_week, week_start, "steps", "steps", steps_week_sum)
+    steps_month = _override_val("monthly_steps_override", "ym", current_ym, month_start, "steps", "steps", max(steps_month_sum, steps_week))
+    walk_week_km = _override_val("weekly_walk_override", "iso_week", current_iso_week, week_start, "km", "walk_km", walk_week_sum)
+    walk_month_km = _override_val("monthly_walk_override", "ym", current_ym, month_start, "km", "walk_km", max(walk_month_sum, walk_week_km))
+    run_week_km = _override_val("weekly_run_override", "iso_week", current_iso_week, week_start, "km", "run_km", run_week_sum)
+    run_month_km = _override_val("monthly_run_override", "ym", current_ym, month_start, "km", "run_km", max(run_month_sum, run_week_km))
+    dist_week_km = _override_val("weekly_distance_override", "iso_week", current_iso_week, week_start, "km", "distance_km", max(dist_week_sum, walk_week_km + run_week_km))
+    dist_month_km = _override_val("monthly_distance_override", "ym", current_ym, month_start, "km", "distance_km", max(dist_month_sum, dist_week_km, walk_month_km + run_month_km))
+    cycle_week_km = _override_val("weekly_cycle_override", "iso_week", current_iso_week, week_start, "km", "cycle_km", cycle_week_sum)
+    cycle_month_km = _override_val("monthly_cycle_override", "ym", current_ym, month_start, "km", "cycle_km", max(cycle_month_sum, cycle_week_km))
+    workouts_week = _override_val("workouts_week_override", "iso_week", current_iso_week, week_start, "count", "workouts", workouts_week_sum)
+    workouts_month = _override_val("workouts_month_override", "ym", current_ym, month_start, "count", "workouts", max(workouts_month_sum, workouts_week))
 
     # Latest non-zero sleep
     sleep_hours = today_data["sleep_hours"] or yesterday_data["sleep_hours"]

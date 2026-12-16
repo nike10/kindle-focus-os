@@ -95,6 +95,7 @@ def sync_intervals_if_needed(
                         entry["steps"] = val
                     steps_days += 1
 
+        state["health"]["last_sync_at"] = get_local_now(state).isoformat(timespec="seconds")
         state["health"]["last_sync_source"] = "Intervals.icu (Zepp)"
         cfg["last_sync_at"] = now_utc.isoformat(timespec="seconds")
         cfg["last_error"] = None

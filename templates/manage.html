@@ -317,35 +317,11 @@
             <input type="password" id="ivApiKey" placeholder="Paste Intervals.icu API Key">
             <button onclick="saveIntervalsKey()">Save &amp; Sync</button>
           </div>
+          <div id="ivLastSync" style="color:var(--muted); font-size:12px; margin-top:6px;"></div>
           <div id="ivErrorMsg" style="color:#fca5a5; font-size:12px; margin-top:6px; display:none;"></div>
           <div class="row" style="margin-top:8px;">
             <button class="secondary small" onclick="syncIntervalsNow()" id="btnIvSync" style="display:none;">Sync Now</button>
             <button class="danger" onclick="disconnectIntervals()" id="btnIvDisc" style="display:none;">Disconnect</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <h2>Strava Auto-Sync (Requires Strava Sub)
-            <span id="stravaBadge" class="sub-pill">Not Connected</span>
-          </h2>
-          <p style="font-size:12.5px; color:var(--muted); margin:0 0 10px 0; line-height:1.45;">
-            Link <strong>Zepp &rarr; Strava</strong> in the Zepp app, then create a free Strava API app at <code>strava.com/settings/api</code> (Authorization Callback Domain: <code id="stravaDomain"></code>).
-          </p>
-          <div class="grid2">
-            <div>
-              <label>Strava Client ID</label>
-              <input type="text" id="sClientId" placeholder="e.g. 123456">
-            </div>
-            <div>
-              <label>Strava Client Secret</label>
-              <input type="password" id="sClientSecret" placeholder="Enter to set/update">
-            </div>
-          </div>
-          <div id="stravaErrorMsg" style="color:#fca5a5; font-size:12px; margin-top:6px; display:none;"></div>
-          <div class="row" style="margin-top:10px; flex-wrap:wrap;">
-            <button onclick="connectStrava()" style="flex:1;">Save &amp; Connect Strava</button>
-            <button class="secondary" onclick="syncStravaNow()" id="btnStravaSync" style="display:none;">Sync Now</button>
-            <button class="danger" onclick="disconnectStrava()" id="btnStravaDisc" style="display:none;">Disconnect</button>
           </div>
         </div>
 
@@ -603,16 +579,9 @@
         <div class="card">
           <h2>iPhone Shortcuts Setup (Zepp &rarr; Apple Health &rarr; Kindle)</h2>
           <ol style="font-size:13px; color:var(--text); padding-left:18px; line-height:1.55;">
-            <li>Open <strong>Zepp App</strong> &rarr; <em>Profile &rarr; Add accounts &rarr; Apple Health</em> so your Amazfit watch auto-syncs steps, runs, and sleep to Apple Health.</li>
-            <li>On iPhone, open <strong>Shortcuts</strong> &rarr; <strong>Automation</strong> &rarr; <strong>+</strong> &rarr; <em>Time of Day</em> (e.g. 9:00 AM, 2:00 PM, 8:00 PM) or <em>App &rarr; Zepp</em>.</li>
-            <li>Use <strong>Find Health Samples</strong>:
-              <ul>
-                <li>Steps (Today) &rarr; Sum</li>
-                <li>Steps (Yesterday) &rarr; Sum</li>
-                <li>Walking + Running Distance (This Week, km) &rarr; Sum</li>
-                <li>Sleep Analysis (Last 24h, hours)</li>
-              </ul>
-            </li>
+            <li>Use <strong>Intervals.icu Auto-Sync</strong> (Health tab) for automatic Running, Walking, Cycling &amp; Workouts from <strong>Zepp</strong>.</li>
+            <li>For automatic live daily <strong>Steps</strong>, open <strong>Zepp App</strong> &rarr; <em>Profile &rarr; Add accounts &rarr; Apple Health</em> so Steps sync into Apple Health.</li>
+            <li>In iPhone <strong>Shortcuts</strong> &rarr; create <strong>Find Health Samples</strong> (<em>Type: Steps</em>, <em>Start Date: is today</em>) &rarr; <strong>Calculate Sum</strong>, then add an Automation when <em>Zepp</em> closes.</li>
             <li>Add <strong>Get Contents of URL</strong>:
               <ul>
                 <li>URL: <code id="syncEndpointUrl"></code></li>
@@ -691,7 +660,20 @@
         document.getElementById("appBody").style.display = "none";
         throw new Error("Unauthorized");
       }
-      return res.json();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = data.error || ("Request failed (" + res.status + ")");
+        showToast(msg);
+        throw new Error(msg);
+      }
+      return data;
+    }
+
+    function numVal(id) {
+      const raw = (document.getElementById(id).value || "").trim();
+      if (!raw) return null;
+      const n = Number(raw);
+      return Number.isFinite(n) ? n : null;
     }
 
     function switchTab(name, btn) {
@@ -833,6 +815,9 @@
       document.getElementById("ivBadge").textContent = iv.connected ? "Connected" : "Not Connected";
       document.getElementById("btnIvSync").style.display = iv.connected ? "inline-block" : "none";
       document.getElementById("btnIvDisc").style.display = iv.connected ? "inline-block" : "none";
+      document.getElementById("ivLastSync").textContent = iv.last_sync_at
+        ? ("Last Intervals.icu sync: " + iv.last_sync_at.replace("T", " ") + " · auto-refreshes every ~50 min on Kindle wake")
+        : "Auto-refreshes every ~50 min when Kindle wakes up";
       const ivErr = document.getElementById("ivErrorMsg");
       if (iv.last_error) {
         ivErr.textContent = "Last sync error: " + iv.last_error;
@@ -840,39 +825,12 @@
       } else {
         ivErr.style.display = "none";
       }
-      document.getElementById("stravaDomain").textContent = window.location.hostname;
-      const st = state.strava || {};
-      document.getElementById("sClientId").value = st.client_id || "";
-      document.getElementById("stravaBadge").textContent = st.connected ? ("Connected: " + (st.athlete_name || "Strava")) : "Not Connected";
-      document.getElementById("btnStravaSync").style.display = st.connected ? "inline-block" : "none";
-      document.getElementById("btnStravaDisc").style.display = st.connected ? "inline-block" : "none";
-      const sErr = document.getElementById("stravaErrorMsg");
-      if (st.last_error) {
-        sErr.textContent = "Last Strava sync error: " + st.last_error;
-        sErr.style.display = "block";
-      } else {
-        sErr.style.display = "none";
-      }
       document.getElementById("syncEndpointUrl").textContent = origin + "/api/health";
       const kLink = HAS_KINDLE_TOKEN ? "/?token=YOUR_KINDLE_TOKEN" : "/";
       document.getElementById("openKindleLink").href = kLink;
       document.getElementById("kindleUrlDisplay").textContent = origin + kLink;
       document.getElementById("shortcutJson").textContent = JSON.stringify({
         steps_today: 5200,
-        walk_today_km: 3.7,
-        run_today_km: 4.0,
-        cycle_today_km: 8.5,
-        workouts_today: 1,
-        steps_week: 44200,
-        steps_month: 142000,
-        walk_week_km: 24.5,
-        walk_month_km: 88.0,
-        run_week_km: 8.0,
-        run_month_km: 24.0,
-        cycle_week_km: 24.0,
-        cycle_month_km: 86.5,
-        workouts_week: 4,
-        workouts_month: 14,
         source: "iPhone Zepp + Apple Health"
       }, null, 2);
     }
@@ -920,21 +878,21 @@
       await apiFetch("/api/health", {
         method: "POST",
         body: JSON.stringify({
-          steps_today: Number(document.getElementById("inStepsToday").value),
-          workouts_today: Number(document.getElementById("inWorkoutsToday").value),
-          walk_today_km: Number(document.getElementById("inWalkToday").value),
-          run_today_km: Number(document.getElementById("inRunToday").value),
-          cycle_today_km: Number(document.getElementById("inCycleToday").value),
-          steps_week: Number(document.getElementById("inStepsWeek").value),
-          steps_month: Number(document.getElementById("inStepsMonth").value),
-          walk_week_km: Number(document.getElementById("inWalkWeek").value),
-          walk_month_km: Number(document.getElementById("inWalkMonth").value),
-          run_week_km: Number(document.getElementById("inRunWeek").value),
-          run_month_km: Number(document.getElementById("inRunMonth").value),
-          cycle_week_km: Number(document.getElementById("inCycleWeek").value),
-          cycle_month_km: Number(document.getElementById("inCycleMonth").value),
-          workouts_week: Number(document.getElementById("inWorkoutsWeek").value),
-          workouts_month: Number(document.getElementById("inWorkoutsMonth").value),
+          steps_today: numVal("inStepsToday"),
+          workouts_today: numVal("inWorkoutsToday"),
+          walk_today_km: numVal("inWalkToday"),
+          run_today_km: numVal("inRunToday"),
+          cycle_today_km: numVal("inCycleToday"),
+          steps_week: numVal("inStepsWeek"),
+          steps_month: numVal("inStepsMonth"),
+          walk_week_km: numVal("inWalkWeek"),
+          walk_month_km: numVal("inWalkMonth"),
+          run_week_km: numVal("inRunWeek"),
+          run_month_km: numVal("inRunMonth"),
+          cycle_week_km: numVal("inCycleWeek"),
+          cycle_month_km: numVal("inCycleMonth"),
+          workouts_week: numVal("inWorkoutsWeek"),
+          workouts_month: numVal("inWorkoutsMonth"),
           source: "iPhone Manager Manual Sync"
         })
       });
@@ -948,7 +906,7 @@
         body: JSON.stringify({
           weather_city: document.getElementById("pCity").value,
           news_rss_url: document.getElementById("pNewsRss").value,
-          intel_refresh_minutes: Number(document.getElementById("pIntelMins").value)
+          intel_refresh_minutes: numVal("pIntelMins")
         })
       });
       showToast("Weather & news updated!");
@@ -992,37 +950,14 @@
       loadState();
     }
 
-    async function connectStrava() {
-      const cid = document.getElementById("sClientId").value.trim();
-      const csec = document.getElementById("sClientSecret").value.trim();
-      if (!cid) { showToast("Enter Client ID"); return; }
-      await apiFetch("/api/strava/config", {
-        method: "POST",
-        body: JSON.stringify({ client_id: cid, client_secret: csec })
-      });
-      window.location.href = "/strava/connect?key=" + encodeURIComponent(getApiKey());
-    }
-
-    async function syncStravaNow() {
-      const res = await apiFetch("/api/strava/sync", { method: "POST", body: "{}" });
-      showToast(res.message || "Strava synced!");
-      loadState();
-    }
-
-    async function disconnectStrava() {
-      await apiFetch("/api/strava/disconnect", { method: "POST", body: "{}" });
-      showToast("Strava disconnected");
-      loadState();
-    }
-
     async function saveTargets() {
       await apiFetch("/api/health/targets", {
         method: "POST",
         body: JSON.stringify({
-          step_goal_daily: Number(document.getElementById("tStepsDaily").value),
-          run_goal_weekly_km: Number(document.getElementById("tRunWeekly").value),
-          run_goal_monthly_km: Number(document.getElementById("tRunMonthly").value),
-          workout_goal_weekly: Number(document.getElementById("tWorkoutsWeekly").value)
+          step_goal_daily: numVal("tStepsDaily"),
+          run_goal_weekly_km: numVal("tRunWeekly"),
+          run_goal_monthly_km: numVal("tRunMonthly"),
+          workout_goal_weekly: numVal("tWorkoutsWeekly")
         })
       });
       showToast("Targets saved!");
@@ -1038,8 +973,8 @@
           action: "add",
           title,
           auto_source: document.getElementById("gSource").value,
-          current: Number(document.getElementById("gCurrent").value),
-          target: Number(document.getElementById("gTarget").value),
+          current: numVal("gCurrent") ?? 0,
+          target: numVal("gTarget") ?? 10,
           unit: document.getElementById("gUnit").value
         })
       });
@@ -1049,7 +984,8 @@
     }
 
     async function updateGoalVal(id) {
-      const v = Number(document.getElementById("gval-" + id).value);
+      const v = numVal("gval-" + id);
+      if (v === null) { showToast("Enter a valid number"); return; }
       await apiFetch("/api/goals", { method: "POST", body: JSON.stringify({ action: "update", id, current: v }) });
       showToast("Goal updated!");
       loadState();
@@ -1089,8 +1025,8 @@
           kindle_preset: document.getElementById("pPreset").value,
           landscape: document.getElementById("pLandscape").value === "1",
           density: document.getElementById("pDensity").value,
-          refresh_seconds: Number(document.getElementById("pRefresh").value),
-          timezone_offset_minutes: Number(document.getElementById("pTz").value)
+          refresh_seconds: numVal("pRefresh"),
+          timezone_offset_minutes: numVal("pTz")
         })
       });
       showToast("Display settings saved!");
