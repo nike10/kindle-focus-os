@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: kindle-focus-os
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 2
+    healthCheckPath: /healthz
+    envVars:
+      - key: API_KEY
+        generateValue: true
+      - key: KINDLE_TOKEN
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false

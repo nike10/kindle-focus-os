@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="refresh" content="{{ refresh_seconds }}">
+  <title>{{ m.profile.title }} (Lite)</title>
+  <style>
+    body { font-family: sans-serif; background: #fff; color: #000; margin: 14px; font-size: 14px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+    td, th { border: 2px solid #000; padding: 8px; vertical-align: top; }
+    .hdr { border-bottom: 3px solid #000; padding-bottom: 6px; margin-bottom: 10px; }
+    .big { font-size: 26px; font-weight: bold; }
+    .lbl { font-size: 11px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; }
+    .muted { color: #555; font-size: 12px; }
+    .bar-wrap { width: 100%; height: 10px; border: 1px solid #000; background: #eee; margin-top: 4px; }
+    .bar-fill { height: 10px; background: #000; }
+    ul { margin: 4px 0 0 18px; padding: 0; }
+    li { margin-bottom: 4px; }
+    .done { text-decoration: line-through; color: #666; }
+    a { color: #000; }
+  </style>
+</head>
+<body>
+  <div class="hdr">
+    <table style="border:0; margin:0;">
+      <tr>
+        <td style="border:0; padding:0;">
+          <div class="big" style="font-size:20px;">{{ m.profile.title }}</div>
+          <div class="muted">{{ m.profile.theme_line }}</div>
+        </td>
+        <td style="border:0; padding:0; text-align:right;">
+          <div style="font-weight:bold;">{{ m.date_display }}</div>
+          <div class="muted">Synced: {{ m.sync_display }} | <a href="{{ png_page_url }}">Graphic View</a></div>
+        </td>
+      </tr>
+    </table>
+  </div>
+
+  <table>
+    <tr>
+      <td style="width:50%;">
+        <div class="lbl">Weekly Running (Zepp)</div>
+        <div class="big">{{ "%.1f"|format(m.run_week_km) }} <span style="font-size:14px;">/ {{ "%.0f"|format(m.run_goal_weekly_km) }} km</span></div>
+        {% set rpct = ((m.run_week_km / m.run_goal_weekly_km) * 100)|int if m.run_goal_weekly_km > 0 else 0 %}
+        <div class="bar-wrap"><div class="bar-fill" style="width:{{ [100, rpct]|min }}%;"></div></div>
+        <div class="muted" style="margin-top:6px;">Month: {{ "%.1f"|format(m.run_month_km) }} km | Workouts: {{ m.workouts_week }}/{{ m.workout_goal_weekly }} | Sleep: {{ "%.1f"|format(m.sleep_hours) }}h</div>
+      </td>
+      <td style="width:50%;">
+        <div class="lbl">Steps &amp; Movement</div>
+        <div class="big">{{ "{:,}".format(m.steps_today) }} <span style="font-size:14px;">today</span></div>
+        <div style="font-weight:bold; margin-top:4px;">2-Day Total: {{ "{:,}".format(m.steps_2_days) }} steps</div>
+        <div class="muted" style="margin-top:4px;">7-Day Avg: {{ "{:,}".format(m.steps_7_days_avg) }} / day (Goal: {{ "{:,}".format(m.step_goal_daily) }})</div>
+      </td>
+    </tr>
+  </table>
+
+  <table>
+    <tr>
+      <td style="width:50%;">
+        <div class="lbl">Today's Focus</div>
+        <ul>
+          {% for p in m.priorities %}
+          <li class="{% if p.done %}done{% endif %}">[{% if p.done %}x{% else %} {% endif %}] {{ p.text }}</li>
+          {% endfor %}
+        </ul>
+      </td>
+      <td style="width:50%;">
+        <div class="lbl">Daily Habits</div>
+        <ul>
+          {% for h in m.habits %}
+          <li>[{% if h.done_today %}x{% else %} {% endif %}] {{ h.name }} <strong>({{ h.streak }}d)</strong></li>
+          {% endfor %}
+        </ul>
+      </td>
+    </tr>
+  </table>
+
+  <table>
+    <tr>
+      <th colspan="2" style="text-align:left;" class="lbl">Goal Board</th>
+    </tr>
+    {% for g in m.goals %}
+    <tr>
+      <td style="width:65%;"><strong>{{ g.title }}</strong><div class="muted">{{ g.current }} / {{ g.target }} {{ g.unit }}</div></td>
+      <td style="width:35%;"><strong>{{ g.pct }}%</strong><div class="bar-wrap"><div class="bar-fill" style="width:{{ g.pct }}%;"></div></div></td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  <table>
+    <tr>
+      <th colspan="3" style="text-align:left;" class="lbl">Vision Board</th>
+    </tr>
+    <tr>
+      {% for v in m.vision.pillars %}
+      <td><strong>[{{ v.category }}]</strong><br>{{ v.statement }}</td>
+      {% endfor %}
+    </tr>
+    <tr>
+      <td colspan="3" style="background:#eee;"><strong>"{{ m.vision.quote.text }}"</strong> — {{ m.vision.quote.author }}</td>
+    </tr>
+  </table>
+</body>
+</html>

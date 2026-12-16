@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Kindle Board">
+  <title>Kindle Focus OS — iPhone Manager</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #131c31;
+      --card2: #1a2540;
+      --border: #263554;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 84px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(11, 17, 32, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    header h1 { margin: 0; font-size: 17px; letter-spacing: 0.4px; }
+    .sub-pill {
+      font-size: 11px;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 4px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    main { max-width: 720px; margin: 0 auto; padding: 14px; }
+    .banner {
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fde68a;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      margin-bottom: 12px;
+      line-height: 1.45;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .card h2 {
+      margin: 0 0 10px 0;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .stat-box {
+      background: var(--card2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .stat-lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+    .stat-val { font-size: 21px; font-weight: 700; margin-top: 2px; }
+    .stat-sub { font-size: 11.5px; color: var(--accent); margin-top: 2px; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .col { display: flex; flex-direction: column; gap: 8px; }
+    input, select, textarea {
+      width: 100%;
+      background: #0b1222;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    textarea { min-height: 64px; resize: vertical; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--accent);
+      color: #082f49;
+      white-space: nowrap;
+    }
+    button.secondary { background: var(--card2); color: var(--text); border: 1px solid var(--border); }
+    button.danger { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); padding: 7px 10px; font-size: 12px; }
+    button.small { padding: 7px 10px; font-size: 12px; }
+    .item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      background: var(--card2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 8px;
+    }
+    .check-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: none;
+      border: 0;
+      padding: 0;
+      color: var(--text);
+      text-align: left;
+      flex: 1;
+      font-size: 14.5px;
+      font-weight: 500;
+    }
+    .box {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 2px solid var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .box.done { background: var(--green); border-color: var(--green); color: #052e16; }
+    .done-text { text-decoration: line-through; color: var(--muted); }
+    .streak {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.16);
+      color: #86efac;
+    }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    nav.bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      background: rgba(11, 17, 32, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    nav.bottom-nav button {
+      background: none;
+      color: var(--muted);
+      border-radius: 0;
+      padding: 12px 4px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    nav.bottom-nav button.active {
+      color: var(--accent);
+      border-top: 2px solid var(--accent);
+    }
+    .preview-wrap {
+      background: #ffffff;
+      border-radius: 10px;
+      padding: 8px;
+      border: 2px solid var(--border);
+      margin-top: 8px;
+    }
+    .preview-wrap img { width: 100%; height: auto; display: block; border-radius: 4px; }
+    pre {
+      background: #060a14;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      overflow-x: auto;
+      font-size: 12px;
+      color: #bae6fd;
+      line-height: 1.45;
+    }
+    .toast {
+      position: fixed;
+      top: 64px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #10b981;
+      color: #022c22;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      z-index: 50;
+      display: none;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Kindle Focus OS</h1>
+    <span class="sub-pill" id="syncStatus">Loading...</span>
+  </header>
+
+  <div class="toast" id="toast">Saved</div>
+
+  <main>
+    {% if is_default_key %}
+    <div class="banner">
+      <strong>Local / Demo Mode:</strong> Using default key <code>dev-kindle-key</code>. When deploying to the cloud, set <code>API_KEY</code> and <code>KINDLE_TOKEN</code> environment variables.
+    </div>
+    {% endif %}
+
+    <!-- Auth Bar (shown if unauthorized) -->
+    <div class="card" id="authCard" style="display:none;">
+      <h2>Unlock Manager</h2>
+      <p style="font-size:13px; color:var(--muted); margin-top:0;">Enter your server <code>API_KEY</code> to manage your board from this iPhone.</p>
+      <div class="row">
+        <input type="password" id="apiKeyInput" placeholder="Enter API_KEY">
+        <button onclick="saveApiKey()">Unlock</button>
+      </div>
+    </div>
+
+    <div id="appBody" style="display:none;">
+      <!-- TAB 1: TODAY -->
+      <section class="tab-pane active" id="tab-today">
+        <div class="card">
+          <h2>Health Snapshot <span id="todayDateLbl" style="font-size:11px; color:var(--accent);"></span></h2>
+          <div class="stat-grid">
+            <div class="stat-box">
+              <div class="stat-lbl">Today's Steps</div>
+              <div class="stat-val" id="snapStepsToday">0</div>
+              <div class="stat-sub" id="snapTodayDist">Walk: 0 • Run: 0 • Cycle: 0</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-lbl">Walk / Run (Week)</div>
+              <div class="stat-val" id="snapWeekDist">0.0 km</div>
+              <div class="stat-sub" id="snapMonthDist">Month: 0.0 km</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-lbl">Cycling (Wk / Mo)</div>
+              <div class="stat-val" id="snapCycle">0.0 km</div>
+              <div class="stat-sub" id="snapWorkouts">Workouts: 0 wk / 0 mo</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-lbl">Weather</div>
+              <div class="stat-val" id="snapTemp">--°C</div>
+              <div class="stat-sub" id="snapCity">Bimbisar Nagar, Mumbai</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Today's Top Priorities</h2>
+          <div id="prioritiesList"></div>
+          <div class="row" style="margin-top:8px;">
+            <input type="text" id="newPriority" placeholder="Add a priority for today...">
+            <button onclick="addPriority()">Add</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Daily Habits &amp; Streaks</h2>
+          <div id="habitsList"></div>
+          <div class="row" style="margin-top:8px;">
+            <input type="text" id="newHabit" placeholder="Add a daily habit...">
+            <button onclick="addHabit()">Add</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: HEALTH -->
+      <section class="tab-pane" id="tab-health">
+        <div class="card">
+          <h2>Update Health Stats (Zepp / Manual)</h2>
+          <div class="grid2">
+            <div>
+              <label>Steps Today</label>
+              <input type="number" id="inStepsToday" min="0">
+            </div>
+            <div>
+              <label>Workouts Today</label>
+              <input type="number" id="inWorkoutsToday" min="0">
+            </div>
+            <div>
+              <label>Walking Today (km)</label>
+              <input type="number" id="inWalkToday" step="0.1" min="0">
+            </div>
+            <div>
+              <label>Running Today (km)</label>
+              <input type="number" id="inRunToday" step="0.1" min="0">
+            </div>
+            <div>
+              <label>Cycling Today (km)</label>
+              <input type="number" id="inCycleToday" step="0.1" min="0">
+            </div>
+            <div>
+              <label>Steps This Week</label>
+              <input type="number" id="inStepsWeek" min="0">
+            </div>
+            <div>
+              <label>Steps This Month</label>
+              <input type="number" id="inStepsMonth" min="0">
+            </div>
+            <div>
+              <label>Walking Week (km)</label>
+              <input type="number" id="inWalkWeek" step="0.1" min="0">
+            </div>
+            <div>
+              <label>Walking Month (km)</label>
+              <input type="number" id="inWalkMonth" step="0.1" min="0">
+            </div>
+            <div>
+              <label>Running Week (km)</label>
+              <input type="number" id="inRunWeek" step="0.1" min="0">
+            </div>
+            <div>
+              <label>Running Month (km)</label>
+              <input type="number" id="inRunMonth" step="0.1" min="0">
+            </div>
+            <div>
+              <label>Cycling Week (km)</label>
+              <input type="number" id="inCycleWeek" step="0.1" min="0">
+            </div>
+            <div>
+              <label>Cycling Month (km)</label>
+              <input type="number" id="inCycleMonth" step="0.1" min="0">
+            </div>
+            <div>
+              <label>Workouts Week</label>
+              <input type="number" id="inWorkoutsWeek" min="0">
+            </div>
+            <div>
+              <label>Workouts Month</label>
+              <input type="number" id="inWorkoutsMonth" min="0">
+            </div>
+          </div>
+          <div class="row" style="margin-top:12px;">
+            <button onclick="pushHealthUpdate()" style="flex:1;">Save &amp; Update Kindle</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Fitness Targets</h2>
+          <div class="grid2">
+            <div>
+              <label>Daily Step Goal</label>
+              <input type="number" id="tStepsDaily">
+            </div>
+            <div>
+              <label>Weekly Run Goal (km)</label>
+              <input type="number" id="tRunWeekly" step="0.5">
+            </div>
+            <div>
+              <label>Monthly Run Goal (km)</label>
+              <input type="number" id="tRunMonthly" step="1">
+            </div>
+            <div>
+              <label>Weekly Workouts Goal</label>
+              <input type="number" id="tWorkoutsWeekly">
+            </div>
+          </div>
+          <div class="row" style="margin-top:12px;">
+            <button class="secondary" onclick="saveTargets()" style="flex:1;">Save Targets</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: GOALS & VISION -->
+      <section class="tab-pane" id="tab-goals">
+        <div class="card">
+          <h2>Goal Board</h2>
+          <div id="goalsList"></div>
+          <hr style="border:0; border-top:1px solid var(--border); margin:12px 0;">
+          <div class="col">
+            <div class="grid2">
+              <div>
+                <label>New Goal Title</label>
+                <input type="text" id="gTitle" placeholder="e.g. Half Marathon Prep">
+              </div>
+              <div>
+                <label>Data Source</label>
+                <select id="gSource">
+                  <option value="manual">Manual Progress</option>
+                  <option value="walk_week_km">Auto: Weekly Walking (km)</option>
+                  <option value="walk_month_km">Auto: Monthly Walking (km)</option>
+                  <option value="cycle_week_km">Auto: Weekly Cycling (km)</option>
+                  <option value="cycle_month_km">Auto: Monthly Cycling (km)</option>
+                  <option value="steps_week">Auto: Weekly Steps</option>
+                  <option value="steps_month">Auto: Monthly Steps</option>
+                  <option value="steps_today">Auto: Today Steps</option>
+                  <option value="run_week_km">Auto: Weekly Run (km)</option>
+                  <option value="run_month_km">Auto: Monthly Run (km)</option>
+                  <option value="workouts_week">Auto: Weekly Workouts</option>
+                  <option value="workouts_month">Auto: Monthly Workouts</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid2">
+              <div>
+                <label>Current</label>
+                <input type="number" id="gCurrent" step="0.1" value="0">
+              </div>
+              <div>
+                <label>Target &amp; Unit</label>
+                <div class="row">
+                  <input type="number" id="gTarget" step="0.1" value="100">
+                  <input type="text" id="gUnit" placeholder="unit" style="width:90px;">
+                </div>
+              </div>
+            </div>
+            <button onclick="addGoal()">Add Goal Card</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Vision Board Pillars &amp; Quote</h2>
+          <div id="visionPillars" class="col"></div>
+          <div style="margin-top:10px;">
+            <label>Daily Quote</label>
+            <textarea id="vQuoteText"></textarea>
+          </div>
+          <div style="margin-top:8px;">
+            <label>Quote Author</label>
+            <input type="text" id="vQuoteAuthor">
+          </div>
+          <button onclick="saveVision()" style="margin-top:12px; width:100%;">Save Vision Board</button>
+        </div>
+
+        <div class="card">
+          <h2>Kindle Display Settings</h2>
+          <div class="grid2">
+            <div>
+              <label>Board Title</label>
+              <input type="text" id="pTitle">
+            </div>
+            <div>
+              <label>Subtitle</label>
+              <input type="text" id="pTheme">
+            </div>
+            <div>
+              <label>Kindle Screen Size</label>
+              <select id="pPreset">
+                {% for key, val in presets.items() %}
+                <option value="{{ key }}">{{ val[2] }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div>
+              <label>Orientation</label>
+              <select id="pLandscape">
+                <option value="1">Landscape (Horizontal — Table View)</option>
+                <option value="0">Portrait (Vertical)</option>
+              </select>
+            </div>
+            <div>
+              <label>Display Density</label>
+              <select id="pDensity">
+                <option value="glance">Glanceable (Big Fonts for Distance)</option>
+                <option value="detailed">Detailed (All Widgets)</option>
+              </select>
+            </div>
+            <div>
+              <label>Auto-Refresh (seconds)</label>
+              <input type="number" id="pRefresh" min="60" max="86400">
+            </div>
+            <div>
+              <label>Timezone Offset (mins)</label>
+              <input type="number" id="pTz" placeholder="330 = IST (+5:30)">
+            </div>
+          </div>
+          <button class="secondary" onclick="saveProfile()" style="margin-top:12px; width:100%;">Save Display Settings</button>
+        </div>
+
+        <div class="card">
+          <h2>Weather &amp; Important News (Auto 2-3h)</h2>
+          <div class="col">
+            <div class="grid2">
+              <div>
+                <label>City (for Temperature)</label>
+                <input type="text" id="pCity" placeholder="e.g. Bengaluru, Mumbai, Delhi">
+              </div>
+              <div>
+                <label>Refresh Interval (mins)</label>
+                <input type="number" id="pIntelMins" min="15" max="1440" value="150">
+              </div>
+            </div>
+            <div>
+              <label>News Feed Preset</label>
+              <select id="pNewsPreset" onchange="document.getElementById('pNewsRss').value = this.value">
+                <option value="">Custom RSS URL below</option>
+                {% for name, url in news_feeds %}
+                <option value="{{ url }}">{{ name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div>
+              <label>News RSS URL</label>
+              <input type="text" id="pNewsRss" placeholder="https://feeds.bbci.co.uk/news/world/rss.xml">
+            </div>
+            <div class="row">
+              <button onclick="saveIntelSettings()" style="flex:1;">Save &amp; Fetch Now</button>
+              <button class="secondary" onclick="forceRefreshIntel()">Refresh Only</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: SYNC & KINDLE PREVIEW -->
+      <section class="tab-pane" id="tab-sync">
+        <div class="card">
+          <h2>Live Kindle Screen Preview
+            <button class="small secondary" onclick="refreshPreview()">Refresh</button>
+          </h2>
+          <div class="row" style="margin-bottom:8px;">
+            <a id="openKindleLink" href="/" target="_blank" style="color:var(--accent); font-size:13px;">Open Full Kindle View &rarr;</a>
+            <span style="color:var(--muted); font-size:12px;" id="kindleUrlDisplay"></span>
+          </div>
+          <div class="preview-wrap">
+            <img id="previewImg" src="" alt="Kindle Preview">
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>iPhone Shortcuts Setup (Zepp &rarr; Apple Health &rarr; Kindle)</h2>
+          <ol style="font-size:13px; color:var(--text); padding-left:18px; line-height:1.55;">
+            <li>Open <strong>Zepp App</strong> &rarr; <em>Profile &rarr; Add accounts &rarr; Apple Health</em> so your Amazfit watch auto-syncs steps, runs, and sleep to Apple Health.</li>
+            <li>On iPhone, open <strong>Shortcuts</strong> &rarr; <strong>Automation</strong> &rarr; <strong>+</strong> &rarr; <em>Time of Day</em> (e.g. 9:00 AM, 2:00 PM, 8:00 PM) or <em>App &rarr; Zepp</em>.</li>
+            <li>Use <strong>Find Health Samples</strong>:
+              <ul>
+                <li>Steps (Today) &rarr; Sum</li>
+                <li>Steps (Yesterday) &rarr; Sum</li>
+                <li>Walking + Running Distance (This Week, km) &rarr; Sum</li>
+                <li>Sleep Analysis (Last 24h, hours)</li>
+              </ul>
+            </li>
+            <li>Add <strong>Get Contents of URL</strong>:
+              <ul>
+                <li>URL: <code id="syncEndpointUrl"></code></li>
+                <li>Method: <code>POST</code></li>
+                <li>Header: <code>X-API-Key: &lt;your API_KEY&gt;</code></li>
+                <li>Request Body (JSON):</li>
+              </ul>
+            </li>
+          </ol>
+          <pre id="shortcutJson"></pre>
+          <div class="row">
+            <button class="secondary small" onclick="copyShortcutJson()">Copy JSON</button>
+            <button class="small" onclick="changeApiKey()">Change Saved API Key</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Keep Old Kindle Awake</h2>
+          <p style="font-size:13px; color:var(--muted); margin:0; line-height:1.5;">
+            Bookmark your Kindle URL in <strong>Experimental Browser</strong>. On many older Kindles, you can stop auto-sleep by tapping the home search bar, typing <code>~ds</code> (or <code>;debugOn</code> then <code>~ds</code>), and pressing Enter. Restart the Kindle anytime to restore normal sleep.
+          </p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="active" onclick="switchTab('today', this)">Today</button>
+    <button onclick="switchTab('health', this)">Health</button>
+    <button onclick="switchTab('goals', this)">Goals &amp; Vision</button>
+    <button onclick="switchTab('sync', this)">Kindle &amp; Sync</button>
+  </nav>
+
+  <script>
+    const IS_DEFAULT_KEY = {{ 'true' if is_default_key else 'false' }};
+    const HAS_KINDLE_TOKEN = {{ 'true' if has_kindle_token else 'false' }};
+    let appData = null;
+
+    function getApiKey() {
+      let k = localStorage.getItem("kindle_api_key");
+      if (!k && IS_DEFAULT_KEY) {
+        k = "dev-kindle-key";
+        localStorage.setItem("kindle_api_key", k);
+      }
+      return k || "";
+    }
+
+    function saveApiKey() {
+      const v = document.getElementById("apiKeyInput").value.trim();
+      if (!v) return;
+      localStorage.setItem("kindle_api_key", v);
+      loadState();
+    }
+
+    function changeApiKey() {
+      localStorage.removeItem("kindle_api_key");
+      document.getElementById("appBody").style.display = "none";
+      document.getElementById("authCard").style.display = "block";
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg || "Saved";
+      t.style.display = "block";
+      setTimeout(() => { t.style.display = "none"; }, 1800);
+    }
+
+    async function apiFetch(url, options = {}) {
+      const headers = Object.assign({}, options.headers || {}, {
+        "X-API-Key": getApiKey(),
+        "Content-Type": "application/json"
+      });
+      const res = await fetch(url, Object.assign({}, options, { headers }));
+      if (res.status === 401) {
+        document.getElementById("authCard").style.display = "block";
+        document.getElementById("appBody").style.display = "none";
+        throw new Error("Unauthorized");
+      }
+      return res.json();
+    }
+
+    function switchTab(name, btn) {
+      document.querySelectorAll(".tab-pane").forEach(el => el.classList.remove("active"));
+      document.querySelectorAll("nav.bottom-nav button").forEach(el => el.classList.remove("active"));
+      document.getElementById("tab-" + name).classList.add("active");
+      btn.classList.add("active");
+      if (name === "sync") refreshPreview();
+    }
+
+    async function loadState() {
+      try {
+        const res = await apiFetch("/api/state");
+        appData = res;
+        document.getElementById("authCard").style.display = "none";
+        document.getElementById("appBody").style.display = "block";
+        renderUI();
+      } catch (e) {
+        if (e.message !== "Unauthorized") console.error(e);
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[s]));
+    }
+
+    function renderUI() {
+      const { state, metrics } = appData;
+      document.getElementById("syncStatus").textContent = "Synced " + metrics.sync_display;
+      document.getElementById("todayDateLbl").textContent = metrics.date_display;
+
+      // Snapshot
+      document.getElementById("snapStepsToday").textContent = metrics.steps_today.toLocaleString();
+      document.getElementById("snapTodayDist").textContent = "Walk " + metrics.walk_today_km.toFixed(1) + " • Run " + metrics.run_today_km.toFixed(1) + " • Cycle " + metrics.cycle_today_km.toFixed(1) + " km";
+      document.getElementById("snapWeekDist").textContent = metrics.walk_week_km.toFixed(1) + " / " + metrics.run_week_km.toFixed(1) + " km";
+      document.getElementById("snapMonthDist").textContent = "Month: " + metrics.walk_month_km.toFixed(1) + "w / " + metrics.run_month_km.toFixed(1) + "r km";
+      document.getElementById("snapCycle").textContent = metrics.cycle_week_km.toFixed(1) + " / " + metrics.cycle_month_km.toFixed(1) + " km";
+      document.getElementById("snapWorkouts").textContent = "Workouts: " + metrics.workouts_week + " wk / " + metrics.workouts_month + " mo";
+      const t = (metrics.intel || {}).temp_c;
+      document.getElementById("snapTemp").textContent = (t !== null && t !== undefined) ? (t + "°C " + (metrics.intel.weather_desc || "")) : "--°C";
+      document.getElementById("snapCity").textContent = state.profile.weather_city || "Bimbisar Nagar, Mumbai";
+
+      // Priorities
+      const pList = document.getElementById("prioritiesList");
+      pList.innerHTML = metrics.priorities.map(p => `
+        <div class="item-row">
+          <button class="check-btn" onclick="togglePriority('${p.id}')">
+            <span class="box ${p.done ? 'done' : ''}">${p.done ? '✓' : ''}</span>
+            <span class="${p.done ? 'done-text' : ''}">${escapeHtml(p.text)}</span>
+          </button>
+          <button class="danger" onclick="deletePriority('${p.id}')">Del</button>
+        </div>
+      `).join("") || '<p style="color:var(--muted); font-size:13px;">No priorities yet.</p>';
+
+      // Habits
+      const hList = document.getElementById("habitsList");
+      hList.innerHTML = metrics.habits.map(h => `
+        <div class="item-row">
+          <button class="check-btn" onclick="toggleHabit('${h.id}')">
+            <span class="box ${h.done_today ? 'done' : ''}">${h.done_today ? '✓' : ''}</span>
+            <span>${escapeHtml(h.name)}</span>
+          </button>
+          <span class="streak">${h.streak}d</span>
+          <button class="danger" onclick="deleteHabit('${h.id}')">Del</button>
+        </div>
+      `).join("") || '<p style="color:var(--muted); font-size:13px;">No habits yet.</p>';
+
+      // Health inputs
+      document.getElementById("inStepsToday").value = metrics.steps_today;
+      document.getElementById("inWorkoutsToday").value = metrics.workouts_today;
+      document.getElementById("inWalkToday").value = metrics.walk_today_km;
+      document.getElementById("inRunToday").value = metrics.run_today_km;
+      document.getElementById("inCycleToday").value = metrics.cycle_today_km;
+      document.getElementById("inStepsWeek").value = metrics.steps_week;
+      document.getElementById("inStepsMonth").value = metrics.steps_month;
+      document.getElementById("inWalkWeek").value = metrics.walk_week_km;
+      document.getElementById("inWalkMonth").value = metrics.walk_month_km;
+      document.getElementById("inRunWeek").value = metrics.run_week_km;
+      document.getElementById("inRunMonth").value = metrics.run_month_km;
+      document.getElementById("inCycleWeek").value = metrics.cycle_week_km;
+      document.getElementById("inCycleMonth").value = metrics.cycle_month_km;
+      document.getElementById("inWorkoutsWeek").value = metrics.workouts_week;
+      document.getElementById("inWorkoutsMonth").value = metrics.workouts_month;
+
+      document.getElementById("tStepsDaily").value = state.health.step_goal_daily;
+      document.getElementById("tRunWeekly").value = state.health.run_goal_weekly_km;
+      document.getElementById("tRunMonthly").value = state.health.run_goal_monthly_km;
+      document.getElementById("tWorkoutsWeekly").value = state.health.workout_goal_weekly;
+
+      // Goals
+      const gList = document.getElementById("goalsList");
+      gList.innerHTML = metrics.goals.map(g => `
+        <div class="item-row" style="flex-direction:column; align-items:stretch;">
+          <div class="row" style="justify-content:space-between;">
+            <strong>${escapeHtml(g.title)} <span style="color:var(--accent); font-size:12px;">(${g.pct}%)</span></strong>
+            <button class="danger" onclick="deleteGoal('${g.id}')">Del</button>
+          </div>
+          <div class="row" style="margin-top:6px;">
+            <span style="font-size:12px; color:var(--muted); flex:1;">
+              ${g.auto_source ? 'Auto (' + g.auto_source + ')' : 'Manual'}: ${g.current} / ${g.target} ${escapeHtml(g.unit)}
+            </span>
+            ${!g.auto_source ? `<input type="number" id="gval-${g.id}" value="${g.current}" style="width:90px; padding:6px 8px;">
+            <button class="small" onclick="updateGoalVal('${g.id}')">Set</button>` : ''}
+          </div>
+        </div>
+      `).join("");
+
+      // Vision
+      const pillars = state.vision.pillars || [];
+      document.getElementById("visionPillars").innerHTML = [0, 1, 2].map(i => {
+        const pil = pillars[i] || { id: "v" + (i + 1), category: ["BODY", "CRAFT", "MIND"][i], statement: "" };
+        return `
+          <div class="grid2" style="grid-template-columns: 100px 1fr;">
+            <input type="text" id="vCat-${i}" value="${escapeHtml(pil.category)}" placeholder="TAG">
+            <input type="text" id="vStmt-${i}" value="${escapeHtml(pil.statement)}" placeholder="Vision statement...">
+          </div>
+        `;
+      }).join("");
+      document.getElementById("vQuoteText").value = (state.vision.quote || {}).text || "";
+      document.getElementById("vQuoteAuthor").value = (state.vision.quote || {}).author || "";
+
+      // Profile
+      document.getElementById("pTitle").value = state.profile.title || "";
+      document.getElementById("pTheme").value = state.profile.theme_line || "";
+      document.getElementById("pPreset").value = state.profile.kindle_preset || "basic";
+      document.getElementById("pLandscape").value = state.profile.landscape ? "1" : "0";
+      document.getElementById("pDensity").value = state.profile.density || "glance";
+      document.getElementById("pRefresh").value = state.profile.refresh_seconds || 600;
+      document.getElementById("pTz").value = state.profile.timezone_offset_minutes ?? 330;
+      document.getElementById("pCity").value = state.profile.weather_city || "Bengaluru, IN";
+      document.getElementById("pIntelMins").value = state.profile.intel_refresh_minutes || 150;
+      document.getElementById("pNewsRss").value = state.profile.news_rss_url || "";
+
+      // Sync & endpoints
+      const origin = window.location.origin;
+      document.getElementById("syncEndpointUrl").textContent = origin + "/api/health";
+      const kLink = HAS_KINDLE_TOKEN ? "/?token=YOUR_KINDLE_TOKEN" : "/";
+      document.getElementById("openKindleLink").href = kLink;
+      document.getElementById("kindleUrlDisplay").textContent = origin + kLink;
+      document.getElementById("shortcutJson").textContent = JSON.stringify({
+        steps_today: 5200,
+        walk_today_km: 3.7,
+        run_today_km: 4.0,
+        cycle_today_km: 8.5,
+        workouts_today: 1,
+        steps_week: 44200,
+        steps_month: 142000,
+        walk_week_km: 24.5,
+        walk_month_km: 88.0,
+        run_week_km: 8.0,
+        run_month_km: 24.0,
+        cycle_week_km: 24.0,
+        cycle_month_km: 86.5,
+        workouts_week: 4,
+        workouts_month: 14,
+        source: "iPhone Zepp + Apple Health"
+      }, null, 2);
+    }
+
+    function refreshPreview() {
+      const k = HAS_KINDLE_TOKEN ? "&key=" + encodeURIComponent(getApiKey()) : "";
+      document.getElementById("previewImg").src = "/board.png?t=" + Date.now() + k;
+    }
+
+    async function addPriority() {
+      const inp = document.getElementById("newPriority");
+      if (!inp.value.trim()) return;
+      await apiFetch("/api/priorities", { method: "POST", body: JSON.stringify({ action: "add", text: inp.value }) });
+      inp.value = "";
+      showToast("Priority added");
+      loadState();
+    }
+    async function togglePriority(id) {
+      await apiFetch("/api/priorities", { method: "POST", body: JSON.stringify({ action: "toggle", id }) });
+      loadState();
+    }
+    async function deletePriority(id) {
+      await apiFetch("/api/priorities", { method: "POST", body: JSON.stringify({ action: "delete", id }) });
+      loadState();
+    }
+
+    async function addHabit() {
+      const inp = document.getElementById("newHabit");
+      if (!inp.value.trim()) return;
+      await apiFetch("/api/habits", { method: "POST", body: JSON.stringify({ action: "add", name: inp.value }) });
+      inp.value = "";
+      showToast("Habit added");
+      loadState();
+    }
+    async function toggleHabit(id) {
+      await apiFetch("/api/habits", { method: "POST", body: JSON.stringify({ action: "toggle", id }) });
+      loadState();
+    }
+    async function deleteHabit(id) {
+      await apiFetch("/api/habits", { method: "POST", body: JSON.stringify({ action: "delete", id }) });
+      loadState();
+    }
+
+    async function pushHealthUpdate() {
+      await apiFetch("/api/health", {
+        method: "POST",
+        body: JSON.stringify({
+          steps_today: Number(document.getElementById("inStepsToday").value),
+          workouts_today: Number(document.getElementById("inWorkoutsToday").value),
+          walk_today_km: Number(document.getElementById("inWalkToday").value),
+          run_today_km: Number(document.getElementById("inRunToday").value),
+          cycle_today_km: Number(document.getElementById("inCycleToday").value),
+          steps_week: Number(document.getElementById("inStepsWeek").value),
+          steps_month: Number(document.getElementById("inStepsMonth").value),
+          walk_week_km: Number(document.getElementById("inWalkWeek").value),
+          walk_month_km: Number(document.getElementById("inWalkMonth").value),
+          run_week_km: Number(document.getElementById("inRunWeek").value),
+          run_month_km: Number(document.getElementById("inRunMonth").value),
+          cycle_week_km: Number(document.getElementById("inCycleWeek").value),
+          cycle_month_km: Number(document.getElementById("inCycleMonth").value),
+          workouts_week: Number(document.getElementById("inWorkoutsWeek").value),
+          workouts_month: Number(document.getElementById("inWorkoutsMonth").value),
+          source: "iPhone Manager Manual Sync"
+        })
+      });
+      showToast("Health synced!");
+      loadState();
+    }
+
+    async function saveIntelSettings() {
+      await apiFetch("/api/profile", {
+        method: "POST",
+        body: JSON.stringify({
+          weather_city: document.getElementById("pCity").value,
+          news_rss_url: document.getElementById("pNewsRss").value,
+          intel_refresh_minutes: Number(document.getElementById("pIntelMins").value)
+        })
+      });
+      showToast("Weather & news updated!");
+      loadState();
+    }
+
+    async function forceRefreshIntel() {
+      await apiFetch("/api/intel/refresh", { method: "POST", body: "{}" });
+      showToast("Fetched latest weather & news!");
+      loadState();
+    }
+
+    async function saveTargets() {
+      await apiFetch("/api/health/targets", {
+        method: "POST",
+        body: JSON.stringify({
+          step_goal_daily: Number(document.getElementById("tStepsDaily").value),
+          run_goal_weekly_km: Number(document.getElementById("tRunWeekly").value),
+          run_goal_monthly_km: Number(document.getElementById("tRunMonthly").value),
+          workout_goal_weekly: Number(document.getElementById("tWorkoutsWeekly").value)
+        })
+      });
+      showToast("Targets saved!");
+      loadState();
+    }
+
+    async function addGoal() {
+      const title = document.getElementById("gTitle").value.trim();
+      if (!title) return;
+      await apiFetch("/api/goals", {
+        method: "POST",
+        body: JSON.stringify({
+          action: "add",
+          title,
+          auto_source: document.getElementById("gSource").value,
+          current: Number(document.getElementById("gCurrent").value),
+          target: Number(document.getElementById("gTarget").value),
+          unit: document.getElementById("gUnit").value
+        })
+      });
+      document.getElementById("gTitle").value = "";
+      showToast("Goal added!");
+      loadState();
+    }
+
+    async function updateGoalVal(id) {
+      const v = Number(document.getElementById("gval-" + id).value);
+      await apiFetch("/api/goals", { method: "POST", body: JSON.stringify({ action: "update", id, current: v }) });
+      showToast("Goal updated!");
+      loadState();
+    }
+
+    async function deleteGoal(id) {
+      await apiFetch("/api/goals", { method: "POST", body: JSON.stringify({ action: "delete", id }) });
+      loadState();
+    }
+
+    async function saveVision() {
+      const pillars = [0, 1, 2].map(i => ({
+        id: "v" + (i + 1),
+        category: document.getElementById("vCat-" + i).value,
+        statement: document.getElementById("vStmt-" + i).value
+      }));
+      await apiFetch("/api/vision", {
+        method: "POST",
+        body: JSON.stringify({
+          pillars,
+          quote: {
+            text: document.getElementById("vQuoteText").value,
+            author: document.getElementById("vQuoteAuthor").value
+          }
+        })
+      });
+      showToast("Vision board saved!");
+      loadState();
+    }
+
+    async function saveProfile() {
+      await apiFetch("/api/profile", {
+        method: "POST",
+        body: JSON.stringify({
+          title: document.getElementById("pTitle").value,
+          theme_line: document.getElementById("pTheme").value,
+          kindle_preset: document.getElementById("pPreset").value,
+          landscape: document.getElementById("pLandscape").value === "1",
+          density: document.getElementById("pDensity").value,
+          refresh_seconds: Number(document.getElementById("pRefresh").value),
+          timezone_offset_minutes: Number(document.getElementById("pTz").value)
+        })
+      });
+      showToast("Display settings saved!");
+      loadState();
+    }
+
+    function copyShortcutJson() {
+      navigator.clipboard.writeText(document.getElementById("shortcutJson").textContent);
+      showToast("JSON copied!");
+    }
+
+    loadState();
+  </script>
+</body>
+</html>

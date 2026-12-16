@@ -1,0 +1,22 @@
+{
+  "items": [
+    {
+      "name": "Kindle Focus OS",
+      "priority": 1,
+      "items": [
+        {
+          "name": "Start 5-Hour Auto Dashboard",
+          "action": "/mnt/us/kindle-focus/refresh_board.sh",
+          "exitmenu": true,
+          "status": true
+        },
+        {
+          "name": "Refresh Once Now",
+          "action": "/mnt/us/kindle-focus/refresh_once.sh",
+          "exitmenu": true,
+          "status": true
+        }
+      ]
+    }
+  ]
+}
