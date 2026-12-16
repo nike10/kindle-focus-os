@@ -131,6 +131,29 @@ def _parse_workout_items(raw_val: Any, today_d, now_dt) -> list[dict[str, Any]]:
     return items
 
 
+def _parse_dated_metric_lines(raw_val: Any, today_d, now_dt) -> dict[str, float]:
+    """Parse `[Start Date]|[Value]` lines (e.g. from Shortcuts Group-by-Day) into {YYYY-MM-DD: float}."""
+    lines = raw_val if isinstance(raw_val, list) else str(raw_val).splitlines()
+    per_day: dict[str, float] = {}
+    for item in lines:
+        line = str(item).strip()
+        if not line or "|" not in line:
+            continue
+        date_part, val_part = [p.strip() for p in line.split("|", 1)]
+        parsed_dt = _parse_dt_prefix(date_part, today_d, now_dt)
+        if not parsed_dt:
+            continue
+        d_str = parsed_dt[0]
+        m = re.search(r"([0-9]+(?:\.[0-9]+)?)", val_part.replace(",", ""))
+        if not m:
+            continue
+        val = max(0.0, float(m.group(1)))
+        if re.search(r"\d\s*m(?:eters?)?\b", val_part.lower()) and "km" not in val_part.lower():
+            val = val / 1000.0
+        per_day[d_str] = per_day.get(d_str, 0.0) + val
+    return per_day
+
+
 def _parse_workout_lines(raw_val: Any) -> dict[str, Any]:
     now_utc = datetime.utcnow()
     items = _parse_workout_items(raw_val, now_utc.date(), now_utc)
@@ -586,6 +609,21 @@ def api_sync_health():
                     }
                 )
         health["activity_events"] = cur_events[-300:]
+
+    if data.get("step_lines") not in (None, "", []):
+        for d_s, val in _parse_dated_metric_lines(data["step_lines"], today, now).items():
+            ensure_day(d_s)["steps"] = max(0, int(round(val)))
+
+    if data.get("cycle_lines") not in (None, "", []):
+        for d_s, val in _parse_dated_metric_lines(data["cycle_lines"], today, now).items():
+            ensure_day(d_s)["cycle_km"] = max(0.0, round(val, 2))
+
+    if data.get("walk_run_lines") not in (None, "", []):
+        for d_s, val in _parse_dated_metric_lines(data["walk_run_lines"], today, now).items():
+            d_entry = ensure_day(d_s)
+            wr_clean = max(0.0, round(val, 2))
+            d_entry["distance_km"] = wr_clean
+            d_entry["walk_km"] = max(0.0, round(wr_clean - float(d_entry.get("run_km", 0.0) or 0.0), 2))
 
     if (wr := _num(data.get("walk_run_today_km"))) is not None:
         wr_clean = max(0.0, round(wr, 2))
