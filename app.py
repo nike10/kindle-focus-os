@@ -207,6 +207,19 @@ def api_sync_health():
             {"steps": 0, "walk_km": 0.0, "distance_km": 0.0, "run_km": 0.0, "cycle_km": 0.0, "active_cal": 0, "workouts": 0},
         )
 
+    def _num(val: Any) -> float | None:
+        if val is None or isinstance(val, bool):
+            return None
+        if isinstance(val, (int, float)):
+            return float(val)
+        s = str(val).strip().replace(",", "")
+        if not s:
+            return None
+        try:
+            return float(s)
+        except ValueError:
+            return None
+
     # Optional multi-day array
     if isinstance(data.get("days"), list):
         for item in data["days"]:
@@ -214,74 +227,74 @@ def api_sync_health():
                 continue
             d_str = str(item["date"])[:10]
             entry = ensure_day(d_str)
-            if item.get("steps") is not None:
-                entry["steps"] = max(0, int(float(item["steps"])))
-            if item.get("walk_km") is not None:
-                entry["walk_km"] = max(0.0, round(float(item["walk_km"]), 2))
-            if item.get("distance_km") is not None:
-                entry["distance_km"] = max(0.0, round(float(item["distance_km"]), 2))
-            if item.get("run_km") is not None:
-                entry["run_km"] = max(0.0, round(float(item["run_km"]), 2))
-            if item.get("cycle_km") is not None:
-                entry["cycle_km"] = max(0.0, round(float(item["cycle_km"]), 2))
-            if item.get("active_cal") is not None:
-                entry["active_cal"] = max(0, int(float(item["active_cal"])))
-            if item.get("workouts") is not None:
-                entry["workouts"] = max(0, int(float(item["workouts"])))
+            if (v := _num(item.get("steps"))) is not None:
+                entry["steps"] = max(0, int(v))
+            if (v := _num(item.get("walk_km"))) is not None:
+                entry["walk_km"] = max(0.0, round(v, 2))
+            if (v := _num(item.get("distance_km"))) is not None:
+                entry["distance_km"] = max(0.0, round(v, 2))
+            if (v := _num(item.get("run_km"))) is not None:
+                entry["run_km"] = max(0.0, round(v, 2))
+            if (v := _num(item.get("cycle_km"))) is not None:
+                entry["cycle_km"] = max(0.0, round(v, 2))
+            if (v := _num(item.get("active_cal"))) is not None:
+                entry["active_cal"] = max(0, int(v))
+            if (v := _num(item.get("workouts"))) is not None:
+                entry["workouts"] = max(0, int(v))
 
     today_entry = ensure_day(today.isoformat())
     yest_entry = ensure_day(yesterday.isoformat())
 
-    if data.get("steps_today") is not None:
-        today_entry["steps"] = max(0, int(float(data["steps_today"])))
-    if data.get("steps_yesterday") is not None:
-        yest_entry["steps"] = max(0, int(float(data["steps_yesterday"])))
-    if data.get("walk_today_km") is not None:
-        today_entry["walk_km"] = max(0.0, round(float(data["walk_today_km"]), 2))
-    if data.get("distance_today_km") is not None:
-        today_entry["distance_km"] = max(0.0, round(float(data["distance_today_km"]), 2))
-    if data.get("run_today_km") is not None:
-        today_entry["run_km"] = max(0.0, round(float(data["run_today_km"]), 2))
-    if data.get("run_yesterday_km") is not None:
-        yest_entry["run_km"] = max(0.0, round(float(data["run_yesterday_km"]), 2))
-    if data.get("cycle_today_km") is not None:
-        today_entry["cycle_km"] = max(0.0, round(float(data["cycle_today_km"]), 2))
-    if data.get("active_cal") is not None:
-        today_entry["active_cal"] = max(0, int(float(data["active_cal"])))
-    if data.get("workouts_today") is not None:
-        today_entry["workouts"] = max(0, int(float(data["workouts_today"])))
+    if (v := _num(data.get("steps_today"))) is not None:
+        today_entry["steps"] = max(0, int(v))
+    if (v := _num(data.get("steps_yesterday"))) is not None:
+        yest_entry["steps"] = max(0, int(v))
+    if (v := _num(data.get("walk_today_km"))) is not None:
+        today_entry["walk_km"] = max(0.0, round(v, 2))
+    if (v := _num(data.get("distance_today_km"))) is not None:
+        today_entry["distance_km"] = max(0.0, round(v, 2))
+    if (v := _num(data.get("run_today_km"))) is not None:
+        today_entry["run_km"] = max(0.0, round(v, 2))
+    if (v := _num(data.get("run_yesterday_km"))) is not None:
+        yest_entry["run_km"] = max(0.0, round(v, 2))
+    if (v := _num(data.get("cycle_today_km"))) is not None:
+        today_entry["cycle_km"] = max(0.0, round(v, 2))
+    if (v := _num(data.get("active_cal"))) is not None:
+        today_entry["active_cal"] = max(0, int(v))
+    if (v := _num(data.get("workouts_today"))) is not None:
+        today_entry["workouts"] = max(0, int(v))
 
     current_ym = today.strftime("%Y-%m")
-    if data.get("steps_week") is not None:
-        health["weekly_steps_override"] = {"iso_week": current_iso_week, "steps": max(0, int(float(data["steps_week"])))}
-    if data.get("steps_month") is not None:
-        health["monthly_steps_override"] = {"ym": current_ym, "steps": max(0, int(float(data["steps_month"])))}
-    if data.get("walk_week_km") is not None:
-        health["weekly_walk_override"] = {"iso_week": current_iso_week, "km": max(0.0, round(float(data["walk_week_km"]), 2))}
-    if data.get("walk_month_km") is not None:
-        health["monthly_walk_override"] = {"ym": current_ym, "km": max(0.0, round(float(data["walk_month_km"]), 2))}
-    if data.get("distance_week_km") is not None:
-        health["weekly_distance_override"] = {"iso_week": current_iso_week, "km": max(0.0, round(float(data["distance_week_km"]), 2))}
-    if data.get("distance_month_km") is not None:
-        health["monthly_distance_override"] = {"ym": current_ym, "km": max(0.0, round(float(data["distance_month_km"]), 2))}
-    if data.get("run_week_km") is not None:
+    if (v := _num(data.get("steps_week"))) is not None:
+        health["weekly_steps_override"] = {"iso_week": current_iso_week, "steps": max(0, int(v))}
+    if (v := _num(data.get("steps_month"))) is not None:
+        health["monthly_steps_override"] = {"ym": current_ym, "steps": max(0, int(v))}
+    if (v := _num(data.get("walk_week_km"))) is not None:
+        health["weekly_walk_override"] = {"iso_week": current_iso_week, "km": max(0.0, round(v, 2))}
+    if (v := _num(data.get("walk_month_km"))) is not None:
+        health["monthly_walk_override"] = {"ym": current_ym, "km": max(0.0, round(v, 2))}
+    if (v := _num(data.get("distance_week_km"))) is not None:
+        health["weekly_distance_override"] = {"iso_week": current_iso_week, "km": max(0.0, round(v, 2))}
+    if (v := _num(data.get("distance_month_km"))) is not None:
+        health["monthly_distance_override"] = {"ym": current_ym, "km": max(0.0, round(v, 2))}
+    if (v := _num(data.get("run_week_km"))) is not None:
         health["weekly_run_override"] = {
             "iso_week": current_iso_week,
-            "km": max(0.0, round(float(data["run_week_km"]), 2)),
+            "km": max(0.0, round(v, 2)),
         }
-    if data.get("run_month_km") is not None:
-        health["monthly_run_override"] = {"ym": current_ym, "km": max(0.0, round(float(data["run_month_km"]), 2))}
-    if data.get("cycle_week_km") is not None:
-        health["weekly_cycle_override"] = {"iso_week": current_iso_week, "km": max(0.0, round(float(data["cycle_week_km"]), 2))}
-    if data.get("cycle_month_km") is not None:
-        health["monthly_cycle_override"] = {"ym": current_ym, "km": max(0.0, round(float(data["cycle_month_km"]), 2))}
-    if data.get("workouts_week") is not None:
+    if (v := _num(data.get("run_month_km"))) is not None:
+        health["monthly_run_override"] = {"ym": current_ym, "km": max(0.0, round(v, 2))}
+    if (v := _num(data.get("cycle_week_km"))) is not None:
+        health["weekly_cycle_override"] = {"iso_week": current_iso_week, "km": max(0.0, round(v, 2))}
+    if (v := _num(data.get("cycle_month_km"))) is not None:
+        health["monthly_cycle_override"] = {"ym": current_ym, "km": max(0.0, round(v, 2))}
+    if (v := _num(data.get("workouts_week"))) is not None:
         health["workouts_week_override"] = {
             "iso_week": current_iso_week,
-            "count": max(0, int(float(data["workouts_week"]))),
+            "count": max(0, int(v)),
         }
-    if data.get("workouts_month") is not None:
-        health["workouts_month_override"] = {"ym": current_ym, "count": max(0, int(float(data["workouts_month"])))}
+    if (v := _num(data.get("workouts_month"))) is not None:
+        health["workouts_month_override"] = {"ym": current_ym, "count": max(0, int(v))}
 
     # Prune logs older than 60 days to keep state compact
     cutoff = (today - timedelta(days=60)).isoformat()
