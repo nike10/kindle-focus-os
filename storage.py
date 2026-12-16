@@ -74,14 +74,6 @@ def default_state() -> dict[str, Any]:
             "sleep_goal_hours": 7.5,
             "last_sync_at": now.isoformat(timespec="seconds"),
             "last_sync_source": "Sample Data (Ready for Zepp/iPhone Sync)",
-            "weekly_run_override": {
-                "iso_week": f"{today.isocalendar().year}-W{today.isocalendar().week:02d}",
-                "km": 4.0,
-            },
-            "workouts_week_override": {
-                "iso_week": f"{today.isocalendar().year}-W{today.isocalendar().week:02d}",
-                "count": 2,
-            },
             "daily_logs": {
                 d(6): {"steps": 7420, "walk_km": 5.3, "run_km": 0.0, "cycle_km": 0.0, "active_cal": 310, "sleep_hours": 7.1, "workouts": 0},
                 d(5): {"steps": 9150, "walk_km": 6.4, "run_km": 3.2, "cycle_km": 12.4, "active_cal": 490, "sleep_hours": 7.5, "workouts": 2},
