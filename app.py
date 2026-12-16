@@ -86,7 +86,7 @@ def _parse_workout_items(raw_val: Any, today_d, now_dt) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     for item in lines:
         line = str(item).strip()
-        if not line:
+        if not line or line.startswith(("{", "[")):
             continue
         parts = [p.strip() for p in line.split("|")]
         d_str = today_d.isoformat()
