@@ -67,7 +67,9 @@ def sync_intervals_if_needed(
                         "distance": a.get("distance") or 0.0,
                     }
                 )
-        used = apply_activities_to_state(state, activities)
+        used = 0
+        if activities:
+            used = apply_activities_to_state(state, activities, preserve_overrides=True)
 
         # 2. Wellness (Steps) - merge cleanly without overwriting higher Shortcut counts for today
         well_url = f"{INTERVALS_BASE}/wellness?oldest={oldest}&newest={newest}"

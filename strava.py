@@ -110,8 +110,10 @@ def ensure_fresh_token(state: dict[str, Any]) -> str | None:
     return str(strava["access_token"])
 
 
-def apply_activities_to_state(state: dict[str, Any], activities: list[dict[str, Any]]) -> int:
-    """Aggregate Strava activities by local date into health.daily_logs without erasing steps."""
+def apply_activities_to_state(
+    state: dict[str, Any], activities: list[dict[str, Any]], preserve_overrides: bool = False
+) -> int:
+    """Aggregate activities by local date into health.daily_logs without erasing steps."""
     now = get_local_now(state)
     today = now.date()
     cutoff_date = today - timedelta(days=60)
@@ -151,13 +153,16 @@ def apply_activities_to_state(state: dict[str, Any], activities: list[dict[str, 
             bucket["workouts"] += 1
             count_used += 1
 
-    # Zero out workout-derived fields in existing logs within range before applying fresh totals
-    for d_str, entry in logs.items():
-        if d_str >= cutoff_str:
-            entry["run_km"] = 0.0
-            entry["cycle_km"] = 0.0
-            entry["walk_km"] = 0.0
-            entry["workouts"] = 0
+    if count_used == 0 and preserve_overrides:
+        return 0
+
+    if not preserve_overrides:
+        for d_str, entry in logs.items():
+            if d_str >= cutoff_str:
+                entry["run_km"] = 0.0
+                entry["cycle_km"] = 0.0
+                entry["walk_km"] = 0.0
+                entry["workouts"] = 0
 
     for d_str, b in per_day.items():
         entry = logs.setdefault(
@@ -169,18 +174,18 @@ def apply_activities_to_state(state: dict[str, Any], activities: list[dict[str, 
         entry["cycle_km"] = round(b["cycle_km"], 2)
         entry["workouts"] = int(b["workouts"])
 
-    # Clear manual week/month overrides so Strava totals stay authoritative for workouts
-    for k in (
-        "weekly_walk_override",
-        "monthly_walk_override",
-        "weekly_run_override",
-        "monthly_run_override",
-        "weekly_cycle_override",
-        "monthly_cycle_override",
-        "workouts_week_override",
-        "workouts_month_override",
-    ):
-        health.pop(k, None)
+    if not preserve_overrides:
+        for k in (
+            "weekly_walk_override",
+            "monthly_walk_override",
+            "weekly_run_override",
+            "monthly_run_override",
+            "weekly_cycle_override",
+            "monthly_cycle_override",
+            "workouts_week_override",
+            "workouts_month_override",
+        ):
+            health.pop(k, None)
 
     health["last_sync_at"] = now.isoformat(timespec="seconds")
     health["last_sync_source"] = "Strava + Zepp"
