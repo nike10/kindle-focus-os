@@ -258,7 +258,7 @@ def compute_metrics(state: dict[str, Any]) -> dict[str, Any]:
         r_km = float(entry.get("run_km", 0.0) or 0.0)
         w_km = float(entry.get("walk_km", 0.0) or 0.0)
         d_km = float(entry.get("distance_km", 0.0) or 0.0)
-        if w_km <= 0 and d_km > 0:
+        if w_km <= 0 and r_km <= 0 and d_km > 0:
             w_km = d_km
         if d_km <= 0:
             d_km = w_km + r_km
@@ -313,8 +313,9 @@ def compute_metrics(state: dict[str, Any]) -> dict[str, Any]:
             return int(raw.get("steps", 0) or 0)
         if field == "walk_km":
             w_km = float(raw.get("walk_km", 0.0) or 0.0)
+            r_km = float(raw.get("run_km", 0.0) or 0.0)
             d_km = float(raw.get("distance_km", 0.0) or 0.0)
-            return w_km if (w_km > 0 or d_km <= 0) else d_km
+            return w_km if (w_km > 0 or r_km > 0 or d_km <= 0) else d_km
         if field == "distance_km":
             d_km = float(raw.get("distance_km", 0.0) or 0.0)
             if d_km > 0:

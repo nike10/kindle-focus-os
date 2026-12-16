@@ -36,35 +36,109 @@ def _num(val: Any) -> float | None:
         return None
 
 
-def _parse_workout_lines(raw_val: Any) -> dict[str, Any]:
+def _parse_dt_prefix(raw_dt: str, today_d, now_dt) -> tuple[str, str] | None:
+    s = raw_dt.strip().replace("\u202f", " ").replace("\xa0", " ")
+    if not s:
+        return None
+    # ISO 8601 (e.g. 2026-12-16T15:49:00+05:30 or 2026-12-16 15:49)
+    m_iso = re.match(r"^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?", s)
+    if m_iso:
+        return m_iso.group(1), m_iso.group(2) or "00:00"
+    # Relative Apple dates ("Today at 3:49 PM", "Yesterday at 6:15 AM")
+    low = s.lower()
+    if low.startswith("today") or low.startswith("yesterday"):
+        d_val = today_d if low.startswith("today") else (today_d - timedelta(days=1))
+        m_t = re.search(r"(\d{1,2}):(\d{2})(?:\s*(am|pm))?", low)
+        if m_t:
+            hh, mm, ap = int(m_t.group(1)), int(m_t.group(2)), m_t.group(3)
+            if ap == "pm" and hh < 12:
+                hh += 12
+            elif ap == "am" and hh == 12:
+                hh = 0
+            return d_val.isoformat(), f"{hh:02d}:{mm:02d}"
+        return d_val.isoformat(), now_dt.strftime("%H:%M")
+
+    clean = re.sub(r"\s+at\s+", " ", s, flags=re.IGNORECASE).replace(",", " ")
+    clean = re.sub(r"\s+", " ", clean).strip()
+    for fmt in (
+        "%d %b %Y %I:%M %p",
+        "%d %B %Y %I:%M %p",
+        "%b %d %Y %I:%M %p",
+        "%B %d %Y %I:%M %p",
+        "%d %b %Y %H:%M",
+        "%b %d %Y %H:%M",
+        "%d/%m/%Y %I:%M %p",
+        "%m/%d/%Y %I:%M %p",
+        "%d/%m/%Y %H:%M",
+        "%d %b %Y",
+        "%b %d %Y",
+    ):
+        try:
+            dt = datetime.strptime(clean, fmt)
+            return dt.date().isoformat(), dt.strftime("%H:%M")
+        except ValueError:
+            continue
+    return None
+
+
+def _parse_workout_items(raw_val: Any, today_d, now_dt) -> list[dict[str, Any]]:
     lines = raw_val if isinstance(raw_val, list) else str(raw_val).splitlines()
-    run_km = 0.0
-    cycle_km = 0.0
-    explicit_walk_km = 0.0
-    workouts = 0
+    items: list[dict[str, Any]] = []
     for item in lines:
         line = str(item).strip()
         if not line:
             continue
-        low = line.lower()
-        workouts += 1
-        m = re.search(r"([0-9]+(?:\.[0-9]+)?)", line.replace(",", ""))
+        parts = [p.strip() for p in line.split("|")]
+        d_str = today_d.isoformat()
+        t_str = now_dt.strftime("%H:%M")
+        parsed_dt = _parse_dt_prefix(parts[0], today_d, now_dt) if len(parts) >= 2 else None
+        if parsed_dt:
+            d_str, t_str = parsed_dt
+            title = parts[1] if len(parts) >= 2 and parts[1] else "Workout"
+            dist_part = " ".join(parts[2:]) if len(parts) >= 3 else ""
+        else:
+            title = parts[0] or "Workout"
+            dist_part = " ".join(parts[1:]) if len(parts) >= 2 else line
+
+        low_t = title.lower()
+        low_d = dist_part.lower()
+        m = re.search(r"([0-9]+(?:\.[0-9]+)?)", dist_part.replace(",", ""))
         dist_km = 0.0
         if m:
             dist_km = max(0.0, float(m.group(1)))
-            if re.search(r"\d\s*m(?:eters?)?\b", low) and "km" not in low:
+            if re.search(r"\d\s*m(?:eters?)?\b", low_d) and "km" not in low_d:
                 dist_km = dist_km / 1000.0
-        if any(k in low for k in ("run", "jog", "treadmill")):
-            run_km += dist_km
-        elif any(k in low for k in ("cycl", "ride", "bike")):
-            cycle_km += dist_km
-        elif any(k in low for k in ("walk", "hik")):
-            explicit_walk_km += dist_km
+
+        if any(k in low_t for k in ("run", "jog", "treadmill")):
+            cat = "run"
+        elif any(k in low_t for k in ("cycl", "ride", "bike")):
+            cat = "cycle"
+        elif any(k in low_t for k in ("walk", "hik")):
+            cat = "walk"
+        else:
+            cat = "workout"
+
+        items.append(
+            {
+                "date": d_str,
+                "time": t_str,
+                "category": cat,
+                "title": title[:60] or cat.title(),
+                "distance_km": round(dist_km, 2),
+                "has_explicit_date": bool(parsed_dt),
+            }
+        )
+    return items
+
+
+def _parse_workout_lines(raw_val: Any) -> dict[str, Any]:
+    now_utc = datetime.utcnow()
+    items = _parse_workout_items(raw_val, now_utc.date(), now_utc)
     return {
-        "run_km": round(run_km, 2),
-        "cycle_km": round(cycle_km, 2),
-        "explicit_walk_km": round(explicit_walk_km, 2),
-        "workouts": workouts,
+        "run_km": round(sum(x["distance_km"] for x in items if x["category"] == "run"), 2),
+        "cycle_km": round(sum(x["distance_km"] for x in items if x["category"] == "cycle"), 2),
+        "explicit_walk_km": round(sum(x["distance_km"] for x in items if x["category"] == "walk"), 2),
+        "workouts": len(items),
     }
 
 
@@ -469,16 +543,49 @@ def api_sync_health():
     if (v := _num(data.get("workouts_today"))) is not None:
         today_entry["workouts"] = max(0, int(v))
 
+    today_str = today.isoformat()
     if data.get("workout_lines") not in (None, "", []):
-        parsed_w = _parse_workout_lines(data["workout_lines"])
-        if _num(data.get("run_today_km")) is None:
-            today_entry["run_km"] = parsed_w["run_km"]
-        if parsed_w["cycle_km"] > 0 and _num(data.get("cycle_today_km")) is None:
-            today_entry["cycle_km"] = parsed_w["cycle_km"]
-        if _num(data.get("workouts_today")) is None:
-            today_entry["workouts"] = parsed_w["workouts"]
-        if parsed_w["explicit_walk_km"] > 0 and _num(data.get("walk_today_km")) is None and _num(data.get("walk_run_today_km")) is None:
-            today_entry["walk_km"] = parsed_w["explicit_walk_km"]
+        w_items = _parse_workout_items(data["workout_lines"], today, now)
+        by_date: dict[str, list[dict[str, Any]]] = {}
+        for it in w_items:
+            by_date.setdefault(it["date"], []).append(it)
+        if any(it["has_explicit_date"] for it in w_items) and today_str not in by_date:
+            # Explicit dated history had zero workouts for today
+            by_date[today_str] = []
+
+        touched_dates = set(by_date.keys())
+        cur_events = [
+            ev for ev in (health.get("activity_events") or [])
+            if isinstance(ev, dict) and not (ev.get("source") == "Apple Health" and ev.get("date") in touched_dates)
+        ]
+        for d_s, d_items in by_date.items():
+            d_entry = ensure_day(d_s)
+            d_run = round(sum(x["distance_km"] for x in d_items if x["category"] == "run"), 2)
+            d_cycle = round(sum(x["distance_km"] for x in d_items if x["category"] == "cycle"), 2)
+            d_walk = round(sum(x["distance_km"] for x in d_items if x["category"] == "walk"), 2)
+            if d_s != today_str or _num(data.get("run_today_km")) is None:
+                d_entry["run_km"] = d_run
+            if d_cycle > 0 and (d_s != today_str or _num(data.get("cycle_today_km")) is None):
+                d_entry["cycle_km"] = d_cycle
+            if d_s != today_str or _num(data.get("workouts_today")) is None:
+                d_entry["workouts"] = len(d_items)
+            if d_walk > 0 and (d_s != today_str or (_num(data.get("walk_today_km")) is None and _num(data.get("walk_run_today_km")) is None)):
+                d_entry["walk_km"] = d_walk
+            for idx, it in enumerate(d_items):
+                cur_events.append(
+                    {
+                        "id": f"ah_{d_s}_{idx}",
+                        "date": d_s,
+                        "time": it["time"],
+                        "category": it["category"],
+                        "title": it["title"],
+                        "distance_km": it["distance_km"],
+                        "duration_mins": 0,
+                        "steps": 0,
+                        "source": "Apple Health",
+                    }
+                )
+        health["activity_events"] = cur_events[-300:]
 
     if (wr := _num(data.get("walk_run_today_km"))) is not None:
         wr_clean = max(0.0, round(wr, 2))
@@ -486,41 +593,7 @@ def api_sync_health():
         if _num(data.get("walk_today_km")) is None:
             today_entry["walk_km"] = max(0.0, round(wr_clean - today_entry["run_km"], 2))
 
-    today_str = today.isoformat()
     today_entry["updated_time"] = now.strftime("%H:%M")
-    src_label = str(data.get("source") or "iPhone Shortcut (Zepp / Apple Health)")[:80]
-    if data.get("workout_lines") not in (None, "", []):
-        raw_lines = data["workout_lines"] if isinstance(data["workout_lines"], list) else str(data["workout_lines"]).splitlines()
-        cur_events = [
-            ev for ev in (health.get("activity_events") or [])
-            if isinstance(ev, dict) and not (ev.get("date") == today_str and ev.get("source") == "Apple Health")
-        ]
-        for idx, line in enumerate(raw_lines):
-            parsed_single = _parse_workout_lines([line])
-            if parsed_single["workouts"] == 0:
-                continue
-            cat = "workout"
-            dist_km = 0.0
-            if parsed_single["run_km"] > 0:
-                cat, dist_km = "run", parsed_single["run_km"]
-            elif parsed_single["cycle_km"] > 0:
-                cat, dist_km = "cycle", parsed_single["cycle_km"]
-            elif parsed_single["explicit_walk_km"] > 0:
-                cat, dist_km = "walk", parsed_single["explicit_walk_km"]
-            cur_events.append(
-                {
-                    "id": f"ah_{today_str}_{idx}",
-                    "date": today_str,
-                    "time": now.strftime("%H:%M"),
-                    "category": cat,
-                    "title": str(line).split("|")[0].strip()[:60] or cat.title(),
-                    "distance_km": dist_km,
-                    "duration_mins": 0,
-                    "steps": 0,
-                    "source": "Apple Health",
-                }
-            )
-        health["activity_events"] = cur_events[-300:]
 
     current_ym = today.strftime("%Y-%m")
     today_walk_eff = today_entry["walk_km"] if (today_entry["walk_km"] > 0 or today_entry["distance_km"] <= 0) else today_entry["distance_km"]
@@ -688,9 +761,9 @@ def api_get_activities():
         st = int(raw.get("steps", 0) or 0)
         w_km = round(float(raw.get("walk_km", 0.0) or 0.0), 2)
         d_km = round(float(raw.get("distance_km", 0.0) or 0.0), 2)
-        if w_km <= 0 and d_km > 0:
-            w_km = d_km
         r_km = round(float(raw.get("run_km", 0.0) or 0.0), 2)
+        if w_km <= 0 and r_km <= 0 and d_km > 0:
+            w_km = d_km
         c_km = round(float(raw.get("cycle_km", 0.0) or 0.0), 2)
         w_cnt = int(raw.get("workouts", 0) or 0)
         day_evs = events_by_day.get(d_str, [])
