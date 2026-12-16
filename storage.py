@@ -43,7 +43,7 @@ def default_state() -> dict[str, Any]:
             "weather_lon": 72.8669,
             "news_rss_url": "https://feeds.bbci.co.uk/news/world/rss.xml",
             "intel_refresh_minutes": 110,
-            "kindle_cycle_minutes": 120,
+            "kindle_cycle_minutes": 30,
         },
         "intel_cache": {
             "fetched_at": None,

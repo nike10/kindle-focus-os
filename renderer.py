@@ -734,15 +734,16 @@ def _render_glance_landscape(
     div_y2 = vy_text + int(47 * s)
     draw.line([(vx, div_y2), (vx + lw_in, div_y2)], fill=BORDER_LIGHT, width=1)
 
-    f_gtitle = get_font(16 * s, "bold")
-    f_gval = get_font(15 * s, "bold")
+    f_gtitle = get_font(15 * s, "bold")
     gy = div_y2 + int(9 * s)
     for g in metrics.get("goals", [])[:3]:
         val_lbl = f"{_fmt_num(g['current'])}/{_fmt_num(g['target'])} {g['unit']} ({g['pct']}%)".strip()
-        vw = text_width(draw, val_lbl, f_gval)
-        gt = truncate_text(draw, str(g["title"]), f_gtitle, lw_in - vw - int(8 * s))
-        draw.text((vx, gy), gt, font=f_gtitle, fill=BLACK)
-        draw.text((vx + lw_in - vw, gy + int(1 * s)), val_lbl, font=f_gval, fill=GRAY_DARK)
+        f_gval_fit = _fit_font(draw, val_lbl, int(lw_in * 0.56), 14 * s, 11 * s, "bold")
+        vw = text_width(draw, val_lbl, f_gval_fit)
+        f_gt_fit = _fit_font(draw, str(g["title"]), lw_in - vw - int(10 * s), 15 * s, 12 * s, "bold")
+        gt = truncate_text(draw, str(g["title"]), f_gt_fit, lw_in - vw - int(10 * s))
+        draw.text((vx, gy), gt, font=f_gt_fit, fill=BLACK)
+        draw.text((vx + lw_in - vw, gy + int(1 * s)), val_lbl, font=f_gval_fit, fill=GRAY_DARK)
         draw_progress_bar(draw, vx, gy + int(22 * s), lw_in, int(12 * s), g["pct"] / 100.0, radius=int(4 * s))
         gy += int(49 * s)
 
@@ -757,36 +758,44 @@ def _render_glance_landscape(
     city_lbl = str(metrics["profile"].get("weather_city") or "").strip()
     temp_str = f"{temp_c}°C" if temp_c is not None else "--°C"
 
-    f_date_big = get_font(31 * s, "bold")
-    f_meta = get_font(17 * s, "bold")
-    f_temp_big = get_font(52 * s, "bold")
-    f_wdesc = get_font(17 * s, "bold")
+    bx = rx + int(16 * s)
+    tx_r = rx + right_w - int(16 * s)
+    inner_bw = tx_r - bx
+    left_col_max = int(inner_bw * 0.53)
+    right_col_max = int(inner_bw * 0.42)
+
+    f_date_big = _fit_font(draw, metrics["date_short"], int(inner_bw * 0.58), 27 * s, 18 * s, "bold")
+    f_temp_big = _fit_font(draw, temp_str, int(inner_bw * 0.36), 46 * s, 28 * s, "bold")
 
     # Left side of small block: Date + Refresh window
-    bx = rx + int(16 * s)
-    by = r_bot_y + int(18 * s)
+    by = r_bot_y + int(16 * s)
     draw.text((bx, by), metrics["date_short"], font=f_date_big, fill=WHITE)
-    draw.text((bx, by + int(42 * s)), f"UPDATED {metrics['time_display']}", font=f_meta, fill=BORDER_LIGHT)
-    draw.text((bx, by + int(67 * s)), f"NEXT REFRESH {metrics.get('next_refresh_display', '')}", font=f_meta, fill=BORDER_LIGHT)
+    upd_txt = f"UPDATED {metrics['time_display']}"
+    nxt_txt = f"NEXT REFRESH {metrics.get('next_refresh_display', '')}"
+    f_upd = _fit_font(draw, upd_txt, left_col_max, 15 * s, 11 * s, "bold")
+    f_nxt = _fit_font(draw, nxt_txt, left_col_max, 15 * s, 11 * s, "bold")
+    draw.text((bx, by + int(42 * s)), upd_txt, font=f_upd, fill=BORDER_LIGHT)
+    draw.text((bx, by + int(66 * s)), nxt_txt, font=f_nxt, fill=BORDER_LIGHT)
 
     # Right side of small block: Giant Temperature + Condition + City
     tw_t = text_width(draw, temp_str, f_temp_big)
-    tx_r = rx + right_w - int(16 * s)
-    draw.text((tx_r - tw_t, r_bot_y + int(12 * s)), temp_str, font=f_temp_big, fill=WHITE)
+    draw.text((tx_r - tw_t, r_bot_y + int(10 * s)), temp_str, font=f_temp_big, fill=WHITE)
 
+    f_wdesc = _fit_font(draw, w_desc, right_col_max, 15 * s, 11 * s, "bold")
     cw_r = text_width(draw, w_desc, f_wdesc)
-    draw.text((tx_r - cw_r, r_bot_y + int(70 * s)), w_desc, font=f_wdesc, fill=BORDER_LIGHT)
+    draw.text((tx_r - cw_r, r_bot_y + int(66 * s)), w_desc, font=f_wdesc, fill=BORDER_LIGHT)
     if city_lbl:
-        city_trim = truncate_text(draw, city_lbl, f_badge, int(right_w * 0.50))
-        cl_w = text_width(draw, city_trim, f_badge)
-        draw.text((tx_r - cl_w, r_bot_y + int(93 * s)), city_trim, font=f_badge, fill=BORDER_LIGHT)
+        f_city = _fit_font(draw, city_lbl, right_col_max, 12 * s, 9 * s, "bold")
+        city_trim = truncate_text(draw, city_lbl, f_city, right_col_max)
+        cl_w = text_width(draw, city_trim, f_city)
+        draw.text((tx_r - cl_w, r_bot_y + int(88 * s)), city_trim, font=f_city, fill=BORDER_LIGHT)
 
     # Subtle bottom divider + synced source
     foot_y = r_bot_y + r_bot_h - int(32 * s)
     draw.line([(bx, foot_y - int(8 * s)), (tx_r, foot_y - int(8 * s))], fill=GRAY_DARK, width=1)
     sync_src = f"LAST HEALTH SYNC: {metrics['sync_display']}"
-    f_tiny = get_font(14 * s, "bold")
-    draw.text((bx, foot_y), truncate_text(draw, sync_src, f_tiny, right_w - int(32 * s)), font=f_tiny, fill=BORDER_LIGHT)
+    f_tiny = _fit_font(draw, sync_src, inner_bw, 13 * s, 10 * s, "bold")
+    draw.text((bx, foot_y), truncate_text(draw, sync_src, f_tiny, inner_bw), font=f_tiny, fill=BORDER_LIGHT)
 
 
 def _render_glance_portrait(
