@@ -1,6 +1,7 @@
 import functools
 import hmac
 import os
+import re
 import time
 from datetime import datetime, timedelta
 from typing import Any
@@ -33,6 +34,38 @@ def _num(val: Any) -> float | None:
         return float(s)
     except ValueError:
         return None
+
+
+def _parse_workout_lines(raw_val: Any) -> dict[str, Any]:
+    lines = raw_val if isinstance(raw_val, list) else str(raw_val).splitlines()
+    run_km = 0.0
+    cycle_km = 0.0
+    explicit_walk_km = 0.0
+    workouts = 0
+    for item in lines:
+        line = str(item).strip()
+        if not line:
+            continue
+        low = line.lower()
+        workouts += 1
+        m = re.search(r"([0-9]+(?:\.[0-9]+)?)", line.replace(",", ""))
+        dist_km = 0.0
+        if m:
+            dist_km = max(0.0, float(m.group(1)))
+            if re.search(r"\d\s*m(?:eters?)?\b", low) and "km" not in low:
+                dist_km = dist_km / 1000.0
+        if any(k in low for k in ("run", "jog", "treadmill")):
+            run_km += dist_km
+        elif any(k in low for k in ("cycl", "ride", "bike")):
+            cycle_km += dist_km
+        elif any(k in low for k in ("walk", "hik")):
+            explicit_walk_km += dist_km
+    return {
+        "run_km": round(run_km, 2),
+        "cycle_km": round(cycle_km, 2),
+        "explicit_walk_km": round(explicit_walk_km, 2),
+        "workouts": workouts,
+    }
 
 
 def _extract_api_key() -> str:
@@ -422,6 +455,23 @@ def api_sync_health():
         today_entry["active_cal"] = max(0, int(v))
     if (v := _num(data.get("workouts_today"))) is not None:
         today_entry["workouts"] = max(0, int(v))
+
+    if data.get("workout_lines") not in (None, "", []):
+        parsed_w = _parse_workout_lines(data["workout_lines"])
+        if _num(data.get("run_today_km")) is None:
+            today_entry["run_km"] = parsed_w["run_km"]
+        if parsed_w["cycle_km"] > 0 and _num(data.get("cycle_today_km")) is None:
+            today_entry["cycle_km"] = parsed_w["cycle_km"]
+        if _num(data.get("workouts_today")) is None:
+            today_entry["workouts"] = parsed_w["workouts"]
+        if parsed_w["explicit_walk_km"] > 0 and _num(data.get("walk_today_km")) is None and _num(data.get("walk_run_today_km")) is None:
+            today_entry["walk_km"] = parsed_w["explicit_walk_km"]
+
+    if (wr := _num(data.get("walk_run_today_km"))) is not None:
+        wr_clean = max(0.0, round(wr, 2))
+        today_entry["distance_km"] = wr_clean
+        if _num(data.get("walk_today_km")) is None:
+            today_entry["walk_km"] = max(0.0, round(wr_clean - today_entry["run_km"], 2))
 
     today_str = today.isoformat()
     current_ym = today.strftime("%Y-%m")
