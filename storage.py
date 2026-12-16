@@ -74,6 +74,7 @@ def default_state() -> dict[str, Any]:
             "sleep_goal_hours": 7.5,
             "last_sync_at": now.isoformat(timespec="seconds"),
             "last_sync_source": "Sample Data (Ready for Zepp/iPhone Sync)",
+            "activity_events": [],
             "daily_logs": {
                 d(6): {"steps": 7420, "walk_km": 5.3, "run_km": 0.0, "cycle_km": 0.0, "active_cal": 310, "sleep_hours": 7.1, "workouts": 0},
                 d(5): {"steps": 9150, "walk_km": 6.4, "run_km": 3.2, "cycle_km": 12.4, "active_cal": 490, "sleep_hours": 7.5, "workouts": 2},
@@ -198,6 +199,8 @@ class Storage:
             else:
                 for subk, subv in defaults[key].items():
                     loaded[key].setdefault(subk, subv)
+        if not isinstance(loaded["health"].get("activity_events"), list):
+            loaded["health"]["activity_events"] = []
         for key in ("habits", "priorities", "goals"):
             if key not in loaded or not isinstance(loaded[key], list):
                 loaded[key] = defaults[key]

@@ -12,7 +12,7 @@ STRAVA_AUTH_URL = "https://www.strava.com/oauth/authorize"
 STRAVA_TOKEN_URL = "https://www.strava.com/oauth/token"
 STRAVA_ACTIVITIES_URL = "https://www.strava.com/api/v3/athlete/activities"
 
-RUN_TYPES = {"Run", "TrailRun", "VirtualRun"}
+RUN_TYPES = {"Run", "TrailRun", "VirtualRun", "Treadmill", "IndoorRun"}
 CYCLE_TYPES = {"Ride", "VirtualRide", "EBikeRide", "GravelRide", "MountainBikeRide", "Handcycle"}
 WALK_TYPES = {"Walk", "Hike"}
 
@@ -123,38 +123,69 @@ def apply_activities_to_state(
     logs: dict[str, dict[str, Any]] = health.setdefault("daily_logs", {})
 
     per_day: dict[str, dict[str, Any]] = {}
+    synced_events: list[dict[str, Any]] = []
+    synced_sources: set[str] = set()
     count_used = 0
-    for act in activities:
+    for idx, act in enumerate(activities):
         start_local = str(act.get("start_date_local") or act.get("start_date") or "")
         if len(start_local) < 10:
             continue
         d_str = start_local[:10]
         if d_str < cutoff_str:
             continue
+        t_str = start_local[11:16] if len(start_local) >= 16 and start_local[10] in ("T", " ") else "00:00"
 
         sport = str(act.get("sport_type") or act.get("type") or "")
         dist_km = float(act.get("distance", 0.0) or 0.0) / 1000.0
+        dur_mins = max(0, int(round(float(act.get("moving_time") or act.get("elapsed_time") or 0) / 60.0)))
+        src_name = str(act.get("source_name") or "Strava")
+        synced_sources.add(src_name)
         bucket = per_day.setdefault(d_str, {"walk_km": 0.0, "run_km": 0.0, "cycle_km": 0.0, "workouts": 0})
 
         if sport in RUN_TYPES:
             bucket["run_km"] += dist_km
             bucket["workouts"] += 1
             count_used += 1
+            cat = "run"
         elif sport in CYCLE_TYPES:
             bucket["cycle_km"] += dist_km
             bucket["workouts"] += 1
             count_used += 1
+            cat = "cycle"
         elif sport in WALK_TYPES:
             bucket["walk_km"] += dist_km
             bucket["workouts"] += 1
             count_used += 1
+            cat = "walk"
         else:
             # Other recorded workouts (strength, yoga, swimming, etc.)
             bucket["workouts"] += 1
             count_used += 1
+            cat = "workout"
+
+        ext_id = str(act.get("id") or f"{src_name}_{d_str}_{t_str}_{idx}")
+        synced_events.append(
+            {
+                "id": f"ext_{ext_id}",
+                "date": d_str,
+                "time": t_str,
+                "category": cat,
+                "title": str(act.get("name") or sport or cat.title())[:60],
+                "distance_km": round(dist_km, 2),
+                "duration_mins": dur_mins,
+                "steps": 0,
+                "source": src_name,
+            }
+        )
 
     if count_used == 0 and preserve_overrides:
         return 0
+
+    existing_events = [
+        ev for ev in (health.get("activity_events") or [])
+        if isinstance(ev, dict) and str(ev.get("source", "")) not in synced_sources and str(ev.get("date", "")) >= cutoff_str
+    ]
+    health["activity_events"] = (existing_events + synced_events)[-300:]
 
     if not preserve_overrides:
         for d_str, entry in logs.items():

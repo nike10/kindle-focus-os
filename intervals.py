@@ -62,9 +62,13 @@ def sync_intervals_if_needed(
                     continue
                 activities.append(
                     {
+                        "id": a.get("id") or "",
+                        "name": a.get("name") or "",
                         "start_date_local": a.get("start_date_local") or a.get("start_date") or "",
                         "sport_type": a.get("type") or a.get("sport_type") or "",
                         "distance": a.get("distance") or 0.0,
+                        "moving_time": a.get("moving_time") or a.get("elapsed_time") or 0,
+                        "source_name": "Intervals.icu",
                     }
                 )
         used = 0

@@ -214,6 +214,15 @@ def manage_page():
     )
 
 
+@app.get("/activities")
+def activities_page():
+    return render_template(
+        "activities.html",
+        is_default_key=(not bool(API_KEY)),
+        has_kindle_token=bool(KINDLE_TOKEN),
+    )
+
+
 @app.get("/api/state")
 @require_api_key
 def api_get_state():
@@ -308,6 +317,8 @@ def api_strava_config():
     return jsonify({"ok": True})
 
 
+
+
 @app.get("/strava/connect")
 @require_api_key
 def strava_connect():
@@ -366,6 +377,8 @@ def api_strava_disconnect():
         strava[k] = "" if k in ("access_token", "refresh_token", "athlete_name") else (0 if k == "expires_at" else None)
     storage.save_state(state)
     return jsonify({"ok": True})
+
+
 
 
 @app.post("/api/intel/refresh")
@@ -474,6 +487,41 @@ def api_sync_health():
             today_entry["walk_km"] = max(0.0, round(wr_clean - today_entry["run_km"], 2))
 
     today_str = today.isoformat()
+    today_entry["updated_time"] = now.strftime("%H:%M")
+    src_label = str(data.get("source") or "iPhone Shortcut (Zepp / Apple Health)")[:80]
+    if data.get("workout_lines") not in (None, "", []):
+        raw_lines = data["workout_lines"] if isinstance(data["workout_lines"], list) else str(data["workout_lines"]).splitlines()
+        cur_events = [
+            ev for ev in (health.get("activity_events") or [])
+            if isinstance(ev, dict) and not (ev.get("date") == today_str and ev.get("source") == "Apple Health")
+        ]
+        for idx, line in enumerate(raw_lines):
+            parsed_single = _parse_workout_lines([line])
+            if parsed_single["workouts"] == 0:
+                continue
+            cat = "workout"
+            dist_km = 0.0
+            if parsed_single["run_km"] > 0:
+                cat, dist_km = "run", parsed_single["run_km"]
+            elif parsed_single["cycle_km"] > 0:
+                cat, dist_km = "cycle", parsed_single["cycle_km"]
+            elif parsed_single["explicit_walk_km"] > 0:
+                cat, dist_km = "walk", parsed_single["explicit_walk_km"]
+            cur_events.append(
+                {
+                    "id": f"ah_{today_str}_{idx}",
+                    "date": today_str,
+                    "time": now.strftime("%H:%M"),
+                    "category": cat,
+                    "title": str(line).split("|")[0].strip()[:60] or cat.title(),
+                    "distance_km": dist_km,
+                    "duration_mins": 0,
+                    "steps": 0,
+                    "source": "Apple Health",
+                }
+            )
+        health["activity_events"] = cur_events[-300:]
+
     current_ym = today.strftime("%Y-%m")
     today_walk_eff = today_entry["walk_km"] if (today_entry["walk_km"] > 0 or today_entry["distance_km"] <= 0) else today_entry["distance_km"]
     today_dist_eff = today_entry["distance_km"] if today_entry["distance_km"] > 0 else round(today_walk_eff + today_entry["run_km"], 2)
@@ -521,6 +569,7 @@ def api_clear_health_logs():
     state = storage.load_state()
     health = state["health"]
     health["daily_logs"] = {}
+    health["activity_events"] = []
     for k in (
         "weekly_steps_override",
         "monthly_steps_override",
@@ -542,6 +591,8 @@ def api_clear_health_logs():
     return jsonify({"ok": True})
 
 
+
+
 @app.post("/api/health/targets")
 @require_api_key
 def api_update_health_targets():
@@ -558,6 +609,241 @@ def api_update_health_targets():
         health["workout_goal_weekly"] = max(1, int(v))
     if (v := _num(data.get("sleep_goal_hours"))) is not None:
         health["sleep_goal_hours"] = max(4.0, round(v, 1))
+    storage.save_state(state)
+    return jsonify({"ok": True})
+
+
+@app.get("/api/activities")
+@require_api_key
+def api_get_activities():
+    state = storage.load_state()
+    now = get_local_now(state)
+    today = now.date()
+
+    period = request.args.get("period", "month").strip().lower()
+    cat_filter = request.args.get("category", "all").strip().lower()
+    start_q = request.args.get("start", "").strip()[:10]
+    end_q = request.args.get("end", "").strip()[:10]
+
+    if start_q and end_q:
+        start_str, end_str = start_q, end_q
+    elif period == "today":
+        start_str = end_str = today.isoformat()
+    elif period == "week":
+        start_str = (today - timedelta(days=today.weekday())).isoformat()
+        end_str = today.isoformat()
+    elif period == "month":
+        start_str = today.replace(day=1).isoformat()
+        end_str = today.isoformat()
+    else:
+        start_str = (today - timedelta(days=90)).isoformat()
+        end_str = today.isoformat()
+
+    health = state.get("health", {})
+    raw_events = health.get("activity_events") or []
+    logs = health.get("daily_logs") or {}
+
+    events_by_day: dict[str, list[dict[str, Any]]] = {}
+    filtered_events: list[dict[str, Any]] = []
+    for ev in raw_events:
+        if not isinstance(ev, dict):
+            continue
+        d_str = str(ev.get("date", ""))[:10]
+        if not (start_str <= d_str <= end_str):
+            continue
+        ev_cat = str(ev.get("category", "workout")).lower()
+        events_by_day.setdefault(d_str, []).append(ev)
+        if cat_filter != "all" and ev_cat != cat_filter:
+            continue
+        try:
+            d_lbl = datetime.strptime(d_str, "%Y-%m-%d").strftime("%a, %b %d").replace(" 0", " ")
+        except ValueError:
+            d_lbl = d_str
+        filtered_events.append(
+            {
+                "id": str(ev.get("id", "")),
+                "date": d_str,
+                "day_label": d_lbl,
+                "time": str(ev.get("time") or "00:00")[:5],
+                "category": ev_cat,
+                "title": str(ev.get("title") or ev_cat.title()),
+                "distance_km": round(float(ev.get("distance_km", 0.0) or 0.0), 2),
+                "duration_mins": int(ev.get("duration_mins", 0) or 0),
+                "steps": int(ev.get("steps", 0) or 0),
+                "source": str(ev.get("source") or "Manual"),
+            }
+        )
+
+    filtered_events.sort(key=lambda x: (x["date"], x["time"]), reverse=True)
+
+    all_dates = sorted(
+        {d for d in set(logs.keys()) | set(events_by_day.keys()) if start_str <= d <= end_str},
+        reverse=True,
+    )
+    daily_rows: list[dict[str, Any]] = []
+    totals = {"days": 0, "steps": 0, "walk_km": 0.0, "run_km": 0.0, "cycle_km": 0.0, "total_km": 0.0, "workouts": 0, "duration_mins": 0}
+    today_iso = today.isoformat()
+    for d_str in all_dates:
+        raw = logs.get(d_str) or {}
+        st = int(raw.get("steps", 0) or 0)
+        w_km = round(float(raw.get("walk_km", 0.0) or 0.0), 2)
+        d_km = round(float(raw.get("distance_km", 0.0) or 0.0), 2)
+        if w_km <= 0 and d_km > 0:
+            w_km = d_km
+        r_km = round(float(raw.get("run_km", 0.0) or 0.0), 2)
+        c_km = round(float(raw.get("cycle_km", 0.0) or 0.0), 2)
+        w_cnt = int(raw.get("workouts", 0) or 0)
+        day_evs = events_by_day.get(d_str, [])
+        dur = sum(int(e.get("duration_mins", 0) or 0) for e in day_evs)
+        times = sorted([str(e.get("time") or "")[:5] for e in day_evs if e.get("time")])
+        last_time = times[-1] if times else str(raw.get("updated_time") or "")
+        row_total_km = round(w_km + r_km + c_km, 2)
+
+        if cat_filter == "run" and r_km <= 0:
+            continue
+        if cat_filter == "cycle" and c_km <= 0:
+            continue
+        if cat_filter == "walk" and w_km <= 0:
+            continue
+
+        try:
+            d_lbl = datetime.strptime(d_str, "%Y-%m-%d").strftime("%a, %b %d").replace(" 0", " ")
+        except ValueError:
+            d_lbl = d_str
+        daily_rows.append(
+            {
+                "date": d_str,
+                "day_label": d_lbl,
+                "is_today": d_str == today_iso,
+                "last_time": last_time or "--",
+                "steps": st,
+                "walk_km": w_km,
+                "run_km": r_km,
+                "cycle_km": c_km,
+                "total_km": row_total_km,
+                "workouts": w_cnt,
+                "duration_mins": dur,
+            }
+        )
+        totals["days"] += 1
+        totals["steps"] += st
+        totals["walk_km"] = round(totals["walk_km"] + w_km, 2)
+        totals["run_km"] = round(totals["run_km"] + r_km, 2)
+        totals["cycle_km"] = round(totals["cycle_km"] + c_km, 2)
+        totals["total_km"] = round(totals["total_km"] + row_total_km, 2)
+        totals["workouts"] += w_cnt
+        totals["duration_mins"] += dur
+
+    metrics = compute_metrics(state)
+    metrics_json = {k: v for k, v in metrics.items() if k != "now"}
+    return jsonify(
+        {
+            "period": period,
+            "start": start_str,
+            "end": end_str,
+            "daily_rows": daily_rows,
+            "events": filtered_events,
+            "summary": totals,
+            "metrics": metrics_json,
+        }
+    )
+
+
+@app.post("/api/activities")
+@require_api_key
+def api_save_activity():
+    data = request.get_json(silent=True) or {}
+    state = storage.load_state()
+    now = get_local_now(state)
+    health = state["health"]
+    logs = health.setdefault("daily_logs", {})
+    events = health.setdefault("activity_events", [])
+    action = data.get("action", "add")
+
+    def ensure_day(d_s: str) -> dict[str, Any]:
+        return logs.setdefault(
+            d_s,
+            {"steps": 0, "walk_km": 0.0, "distance_km": 0.0, "run_km": 0.0, "cycle_km": 0.0, "active_cal": 0, "workouts": 0},
+        )
+
+    if action == "add":
+        d_str = str(data.get("date") or now.date().isoformat()).strip()[:10]
+        try:
+            datetime.strptime(d_str, "%Y-%m-%d")
+        except ValueError:
+            return jsonify({"error": "Invalid date (use YYYY-MM-DD)"}), 400
+        t_raw = str(data.get("time") or now.strftime("%H:%M")).strip()[:5]
+        t_str = t_raw if re.match(r"^\d{2}:\d{2}$", t_raw) else now.strftime("%H:%M")
+        cat = str(data.get("category") or "run").strip().lower()
+        if cat not in ("run", "cycle", "walk", "workout"):
+            cat = "workout"
+        dist_v = max(0.0, round(_num(data.get("distance_km")) or 0.0, 2))
+        dur_v = max(0, int(_num(data.get("duration_mins")) or 0))
+        steps_v = max(0, int(_num(data.get("steps")) or 0))
+        title = str(data.get("title") or "").strip()[:60] or {
+            "run": "Running",
+            "cycle": "Cycling",
+            "walk": "Walking",
+            "workout": "Workout",
+        }[cat]
+
+        ev = {
+            "id": new_id("act"),
+            "date": d_str,
+            "time": t_str,
+            "category": cat,
+            "title": title,
+            "distance_km": dist_v,
+            "duration_mins": dur_v,
+            "steps": steps_v,
+            "source": "Manual Log",
+        }
+        events.append(ev)
+        health["activity_events"] = events[-300:]
+
+        entry = ensure_day(d_str)
+        if cat == "run":
+            entry["run_km"] = round(float(entry.get("run_km", 0.0) or 0.0) + dist_v, 2)
+        elif cat == "cycle":
+            entry["cycle_km"] = round(float(entry.get("cycle_km", 0.0) or 0.0) + dist_v, 2)
+        elif cat == "walk":
+            entry["walk_km"] = round(float(entry.get("walk_km", 0.0) or 0.0) + dist_v, 2)
+        entry["workouts"] = int(entry.get("workouts", 0) or 0) + 1
+        if steps_v > 0:
+            entry["steps"] = int(entry.get("steps", 0) or 0) + steps_v
+        entry["updated_time"] = t_str
+        health["last_sync_at"] = now.isoformat(timespec="seconds")
+        health["last_sync_source"] = f"Manual Log ({title})"[:80]
+    elif action == "delete":
+        ev_id = data.get("id")
+        target_ev = None
+        remaining = []
+        for ev in events:
+            if isinstance(ev, dict) and ev.get("id") == ev_id and target_ev is None:
+                target_ev = ev
+            else:
+                remaining.append(ev)
+        if target_ev is None:
+            return jsonify({"error": "Activity not found"}), 404
+        health["activity_events"] = remaining
+        d_str = str(target_ev.get("date", ""))[:10]
+        if d_str in logs:
+            entry = logs[d_str]
+            dist_v = float(target_ev.get("distance_km", 0.0) or 0.0)
+            cat = str(target_ev.get("category", "")).lower()
+            if cat == "run":
+                entry["run_km"] = max(0.0, round(float(entry.get("run_km", 0.0) or 0.0) - dist_v, 2))
+            elif cat == "cycle":
+                entry["cycle_km"] = max(0.0, round(float(entry.get("cycle_km", 0.0) or 0.0) - dist_v, 2))
+            elif cat == "walk":
+                entry["walk_km"] = max(0.0, round(float(entry.get("walk_km", 0.0) or 0.0) - dist_v, 2))
+            entry["workouts"] = max(0, int(entry.get("workouts", 0) or 0) - 1)
+            st_v = int(target_ev.get("steps", 0) or 0)
+            if st_v > 0:
+                entry["steps"] = max(0, int(entry.get("steps", 0) or 0) - st_v)
+    else:
+        return jsonify({"error": "Invalid action"}), 400
+
     storage.save_state(state)
     return jsonify({"ok": True})
 

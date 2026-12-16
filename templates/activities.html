@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Kindle Focus OS — Activity Table</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #131c31;
+      --card2: #1a2540;
+      --border: #263554;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 36px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(11, 17, 32, 0.95);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+    }
+    .hdr-inner {
+      max-width: 980px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    header h1 { margin: 0; font-size: 16px; }
+    .hdr-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    main { max-width: 980px; margin: 0 auto; padding: 14px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .card h2 {
+      margin: 0 0 10px 0;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .grid-sum {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 8px;
+    }
+    .stat-box {
+      background: var(--card2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+    }
+    .stat-lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+    .stat-val { font-size: 19px; font-weight: 700; margin-top: 2px; }
+    .stat-sub { font-size: 11px; color: var(--accent); margin-top: 2px; }
+    input, select {
+      background: #0b1222;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+    button, .btn-link {
+      border: 0;
+      border-radius: 9px;
+      padding: 8px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--accent);
+      color: #082f49;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    button.secondary, .btn-link.secondary { background: var(--card2); color: var(--text); border: 1px solid var(--border); }
+    button.danger { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); padding: 4px 8px; font-size: 11.5px; }
+    .pill-btn { background: var(--card2); color: var(--muted); border: 1px solid var(--border); padding: 6px 11px; font-size: 12px; }
+    .pill-btn.active { background: rgba(56, 189, 248, 0.16); color: var(--accent); border-color: rgba(56, 189, 248, 0.45); }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 8px;
+      align-items: end;
+    }
+    .tbl-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      text-align: left;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--muted);
+      padding: 8px 8px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td {
+      padding: 9px 8px;
+      border-bottom: 1px solid rgba(38, 53, 84, 0.55);
+      white-space: nowrap;
+    }
+    tr:hover td { background: rgba(26, 37, 64, 0.45); }
+    tfoot td {
+      font-weight: 700;
+      border-top: 2px solid var(--border);
+      border-bottom: 0;
+      color: var(--accent);
+    }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .badge {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+    .b-run { background: rgba(34, 197, 94, 0.16); color: #86efac; }
+    .b-cycle { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; }
+    .b-walk { background: rgba(245, 158, 11, 0.16); color: #fde68a; }
+    .b-workout { background: rgba(168, 85, 247, 0.16); color: #d8b4fe; }
+    .toast {
+      position: fixed;
+      top: 62px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #10b981;
+      color: #022c22;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 7px 15px;
+      border-radius: 999px;
+      z-index: 50;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="hdr-inner">
+      <div>
+        <h1>Activity Log &amp; Daily Table</h1>
+        <div class="hdr-sub" id="subRange">Loading...</div>
+      </div>
+      <div class="row">
+        <a class="btn-link secondary" href="/manage">&larr; Manager</a>
+        <button class="secondary" onclick="exportCsv()">Export CSV</button>
+        <button onclick="syncNow()" id="btnSync">Sync Now</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="toast" id="toast">Saved</div>
+
+  <main>
+    <div class="card" id="authCard" style="display:none;">
+      <h2>Unlock Activity Table</h2>
+      <div class="row">
+        <input type="password" id="apiKeyInput" placeholder="Enter API_KEY" style="flex:1;">
+        <button onclick="saveApiKey()">Unlock</button>
+      </div>
+    </div>
+
+    <div id="appBody" style="display:none;">
+      <!-- Filters -->
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <div class="row" id="periodBtns">
+            <button class="pill-btn" data-p="today" onclick="setPeriod('today', this)">Today</button>
+            <button class="pill-btn" data-p="week" onclick="setPeriod('week', this)">This Week</button>
+            <button class="pill-btn active" data-p="month" onclick="setPeriod('month', this)">This Month</button>
+            <button class="pill-btn" data-p="all" onclick="setPeriod('all', this)">All (90d)</button>
+          </div>
+          <div class="row">
+            <input type="date" id="fStart" onchange="applyCustomDates()">
+            <span style="color:var(--muted); font-size:12px;">to</span>
+            <input type="date" id="fEnd" onchange="applyCustomDates()">
+            <select id="fCat" onchange="loadActivities()">
+              <option value="all">All Activities</option>
+              <option value="run">Run Only</option>
+              <option value="cycle">Cycle Only</option>
+              <option value="walk">Walk Only</option>
+              <option value="workout">Workouts</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Summary Totals -->
+      <div class="card">
+        <h2>Period Totals <span id="sumDays" style="color:var(--accent);">0 days</span></h2>
+        <div class="grid-sum">
+          <div class="stat-box">
+            <div class="stat-lbl">Total Steps</div>
+            <div class="stat-val" id="sSteps">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-lbl">Walk</div>
+            <div class="stat-val" id="sWalk">0.0 km</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-lbl">Run</div>
+            <div class="stat-val" id="sRun">0.0 km</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-lbl">Cycle</div>
+            <div class="stat-val" id="sCycle">0.0 km</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-lbl">All Distance</div>
+            <div class="stat-val" id="sTotalKm">0.0 km</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-lbl">Workouts &amp; Time</div>
+            <div class="stat-val" id="sWorkouts">0</div>
+            <div class="stat-sub" id="sDur">0 min logged</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Log New Timestamped Activity -->
+      <div class="card">
+        <h2>Log Activity (By Day &amp; Time)</h2>
+        <div class="form-grid">
+          <div>
+            <label>Date</label>
+            <input type="date" id="aDate">
+          </div>
+          <div>
+            <label>Time</label>
+            <input type="time" id="aTime">
+          </div>
+          <div>
+            <label>Activity</label>
+            <select id="aCat">
+              <option value="run">Run</option>
+              <option value="walk">Walk</option>
+              <option value="cycle">Cycle</option>
+              <option value="workout">Other Workout</option>
+            </select>
+          </div>
+          <div>
+            <label>Distance (km)</label>
+            <input type="number" id="aDist" step="0.1" min="0" value="0">
+          </div>
+          <div>
+            <label>Duration (mins)</label>
+            <input type="number" id="aDur" min="0" value="0">
+          </div>
+          <div>
+            <label>Notes / Label</label>
+            <input type="text" id="aTitle" placeholder="e.g. Treadmill Run">
+          </div>
+          <div>
+            <button onclick="addActivity()" style="width:100%;">+ Log Activity</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- View Switch + Tables -->
+      <div class="card">
+        <h2>
+          <span>Daily Breakdown Table (By Day)</span>
+          <span style="font-size:11px; color:var(--muted); text-transform:none; letter-spacing:0;">Calculated per day</span>
+        </h2>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Time (Last)</th>
+                <th class="num">Steps</th>
+                <th class="num">Walk (km)</th>
+                <th class="num">Run (km)</th>
+                <th class="num">Cycle (km)</th>
+                <th class="num">Total (km)</th>
+                <th class="num">Workouts</th>
+                <th class="num">Duration</th>
+              </tr>
+            </thead>
+            <tbody id="dailyBody"></tbody>
+            <tfoot id="dailyFoot"></tfoot>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>Timestamped Sessions (By Day &amp; Time)</span>
+          <span id="evCount" style="font-size:11px; color:var(--accent);">0 sessions</span>
+        </h2>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Time</th>
+                <th>Type</th>
+                <th>Activity</th>
+                <th class="num">Distance</th>
+                <th class="num">Duration</th>
+                <th>Source</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="eventsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const IS_DEFAULT_KEY = {{ 'true' if is_default_key else 'false' }};
+    let currentPeriod = "month";
+    let customDates = false;
+    let lastPayload = null;
+
+    function getApiKey() {
+      let k = localStorage.getItem("kindle_api_key");
+      if (!k && IS_DEFAULT_KEY) {
+        k = "dev-kindle-key";
+        localStorage.setItem("kindle_api_key", k);
+      }
+      return k || "";
+    }
+
+    function saveApiKey() {
+      const v = document.getElementById("apiKeyInput").value.trim();
+      if (!v) return;
+      localStorage.setItem("kindle_api_key", v);
+      loadActivities();
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg || "Saved";
+      t.style.display = "block";
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { t.style.display = "none"; }, 2200);
+    }
+
+    async function apiFetch(url, options = {}) {
+      const headers = Object.assign({}, options.headers || {}, {
+        "X-API-Key": getApiKey(),
+        "Content-Type": "application/json"
+      });
+      const res = await fetch(url, Object.assign({}, options, { headers }));
+      if (res.status === 401) {
+        document.getElementById("authCard").style.display = "block";
+        document.getElementById("appBody").style.display = "none";
+        throw new Error("Unauthorized");
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.error || ("Error " + res.status));
+        throw new Error(data.error || "Request failed");
+      }
+      return data;
+    }
+
+    function esc(s) {
+      return String(s || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[m]));
+    }
+
+    function fmtDur(mins) {
+      mins = Number(mins || 0);
+      if (!mins) return "--";
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      return h > 0 ? (h + "h " + m + "m") : (m + "m");
+    }
+
+    function setPeriod(p, btn) {
+      currentPeriod = p;
+      customDates = false;
+      document.querySelectorAll("#periodBtns button").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      loadActivities();
+    }
+
+    function applyCustomDates() {
+      if (document.getElementById("fStart").value && document.getElementById("fEnd").value) {
+        customDates = true;
+        document.querySelectorAll("#periodBtns button").forEach(b => b.classList.remove("active"));
+        loadActivities();
+      }
+    }
+
+    async function loadActivities() {
+      if (!getApiKey()) {
+        document.getElementById("authCard").style.display = "block";
+        document.getElementById("appBody").style.display = "none";
+        return;
+      }
+      const cat = document.getElementById("fCat").value;
+      let q = "/api/activities?period=" + encodeURIComponent(currentPeriod) + "&category=" + encodeURIComponent(cat);
+      if (customDates) {
+        q += "&start=" + encodeURIComponent(document.getElementById("fStart").value)
+           + "&end=" + encodeURIComponent(document.getElementById("fEnd").value);
+      }
+      let data;
+      try {
+        data = await apiFetch(q);
+      } catch (e) {
+        return;
+      }
+      lastPayload = data;
+      document.getElementById("authCard").style.display = "none";
+      document.getElementById("appBody").style.display = "block";
+
+      if (!customDates) {
+        document.getElementById("fStart").value = data.start;
+        document.getElementById("fEnd").value = data.end;
+      }
+      document.getElementById("subRange").textContent = data.start + " to " + data.end;
+
+      const s = data.summary;
+      document.getElementById("sumDays").textContent = s.days + (s.days === 1 ? " day" : " days");
+      document.getElementById("sSteps").textContent = Number(s.steps || 0).toLocaleString();
+      document.getElementById("sWalk").textContent = s.walk_km.toFixed(1) + " km";
+      document.getElementById("sRun").textContent = s.run_km.toFixed(1) + " km";
+      document.getElementById("sCycle").textContent = s.cycle_km.toFixed(1) + " km";
+      document.getElementById("sTotalKm").textContent = s.total_km.toFixed(1) + " km";
+      document.getElementById("sWorkouts").textContent = s.workouts;
+      document.getElementById("sDur").textContent = fmtDur(s.duration_mins) + " logged";
+
+      const dailyBody = document.getElementById("dailyBody");
+      dailyBody.innerHTML = (data.daily_rows || []).map(r => `
+        <tr>
+          <td><strong>${esc(r.day_label)}</strong> <span style="color:var(--muted); font-size:11px;">${r.is_today ? "(Today)" : esc(r.date)}</span></td>
+          <td style="color:var(--muted);">${esc(r.last_time)}</td>
+          <td class="num">${Number(r.steps || 0).toLocaleString()}</td>
+          <td class="num">${r.walk_km.toFixed(2)}</td>
+          <td class="num" style="color:${r.run_km > 0 ? '#86efac' : 'inherit'}; font-weight:${r.run_km > 0 ? '700' : '400'};">${r.run_km.toFixed(2)}</td>
+          <td class="num" style="color:${r.cycle_km > 0 ? '#7dd3fc' : 'inherit'}; font-weight:${r.cycle_km > 0 ? '700' : '400'};">${r.cycle_km.toFixed(2)}</td>
+          <td class="num"><strong>${r.total_km.toFixed(2)}</strong></td>
+          <td class="num">${r.workouts}</td>
+          <td class="num" style="color:var(--muted);">${fmtDur(r.duration_mins)}</td>
+        </tr>
+      `).join("") || '<tr><td colspan="9" style="color:var(--muted); text-align:center; padding:18px;">No daily records in this date range.</td></tr>';
+
+      document.getElementById("dailyFoot").innerHTML = (data.daily_rows && data.daily_rows.length) ? `
+        <tr>
+          <td>TOTAL (${s.days}d)</td>
+          <td></td>
+          <td class="num">${Number(s.steps || 0).toLocaleString()}</td>
+          <td class="num">${s.walk_km.toFixed(2)}</td>
+          <td class="num">${s.run_km.toFixed(2)}</td>
+          <td class="num">${s.cycle_km.toFixed(2)}</td>
+          <td class="num">${s.total_km.toFixed(2)}</td>
+          <td class="num">${s.workouts}</td>
+          <td class="num">${fmtDur(s.duration_mins)}</td>
+        </tr>
+      ` : "";
+
+      const evs = data.events || [];
+      document.getElementById("evCount").textContent = evs.length + (evs.length === 1 ? " session" : " sessions");
+      document.getElementById("eventsBody").innerHTML = evs.map(e => `
+        <tr>
+          <td>${esc(e.day_label)} <span style="color:var(--muted); font-size:11px;">${esc(e.date)}</span></td>
+          <td><strong>${esc(e.time)}</strong></td>
+          <td><span class="badge b-${esc(e.category)}">${esc(e.category)}</span></td>
+          <td>${esc(e.title)}</td>
+          <td class="num">${Number(e.distance_km || 0).toFixed(2)} km</td>
+          <td class="num">${fmtDur(e.duration_mins)}</td>
+          <td style="color:var(--muted);">${esc(e.source)}</td>
+          <td><button class="danger" onclick="delActivity('${esc(e.id)}')">Del</button></td>
+        </tr>
+      `).join("") || '<tr><td colspan="8" style="color:var(--muted); text-align:center; padding:18px;">No timestamped workouts logged yet for this range. Use "Log Activity" above or sync from Intervals.icu / Apple Health.</td></tr>';
+    }
+
+    async function addActivity() {
+      await apiFetch("/api/activities", {
+        method: "POST",
+        body: JSON.stringify({
+          action: "add",
+          date: document.getElementById("aDate").value,
+          time: document.getElementById("aTime").value,
+          category: document.getElementById("aCat").value,
+          distance_km: document.getElementById("aDist").value,
+          duration_mins: document.getElementById("aDur").value,
+          title: document.getElementById("aTitle").value
+        })
+      });
+      document.getElementById("aTitle").value = "";
+      document.getElementById("aDist").value = "0";
+      document.getElementById("aDur").value = "0";
+      showToast("Activity logged!");
+      loadActivities();
+    }
+
+    async function delActivity(id) {
+      if (!confirm("Delete this logged activity?")) return;
+      await apiFetch("/api/activities", { method: "POST", body: JSON.stringify({ action: "delete", id }) });
+      showToast("Activity deleted");
+      loadActivities();
+    }
+
+    async function syncNow() {
+      const btn = document.getElementById("btnSync");
+      btn.disabled = true;
+      btn.textContent = "Syncing...";
+      try {
+        await apiFetch("/api/sync-all", { method: "POST", body: "{}" });
+        showToast("Synced!");
+        loadActivities();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Sync Now";
+      }
+    }
+
+    function exportCsv() {
+      if (!lastPayload || !lastPayload.daily_rows) return;
+      const lines = ["Date,LastTime,Steps,Walk_km,Run_km,Cycle_km,Total_km,Workouts,Duration_mins"];
+      for (const r of lastPayload.daily_rows) {
+        lines.push([r.date, r.last_time, r.steps, r.walk_km, r.run_km, r.cycle_km, r.total_km, r.workouts, r.duration_mins].join(","));
+      }
+      const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "kindle-activities-" + (lastPayload.start || "all") + ".csv";
+      a.click();
+    }
+
+    // Default date/time inputs to current local date & time
+    (function initDefaults() {
+      const now = new Date();
+      const pad = n => String(n).padStart(2, "0");
+      document.getElementById("aDate").value = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
+      document.getElementById("aTime").value = pad(now.getHours()) + ":" + pad(now.getMinutes());
+    })();
+
+    loadActivities();
+  </script>
+</body>
+</html>
