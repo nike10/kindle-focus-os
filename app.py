@@ -10,6 +10,7 @@ from flask import Flask, Response, jsonify, render_template, request
 from intel import DEFAULT_NEWS_FEEDS, geocode_city, refresh_intel_if_needed
 from renderer import KINDLE_PRESETS, render_dashboard_png
 from storage import Storage, compute_metrics, get_local_now, new_id
+from strava import build_authorize_url, exchange_code, sync_strava_if_needed
 
 app = Flask(__name__)
 storage = Storage()
@@ -94,7 +95,8 @@ def board_png():
         return Response("Forbidden", status=403, mimetype="text/plain")
     state = storage.load_state()
     _, intel_updated = refresh_intel_if_needed(state)
-    if intel_updated:
+    strava_updated, _ = sync_strava_if_needed(state)
+    if intel_updated or strava_updated:
         storage.save_state(state)
     metrics = compute_metrics(state)
     profile = state.get("profile", {})
@@ -160,7 +162,91 @@ def api_get_state():
         storage.save_state(state)
     metrics = compute_metrics(state)
     metrics_json = {k: v for k, v in metrics.items() if k != "now"}
-    return jsonify({"state": state, "metrics": metrics_json})
+    # Redact sensitive Strava secrets from JSON responses
+    safe_state = dict(state)
+    raw_strava = state.get("strava") or {}
+    safe_state["strava"] = {
+        "client_id": raw_strava.get("client_id", ""),
+        "connected": bool(raw_strava.get("refresh_token")),
+        "athlete_name": raw_strava.get("athlete_name", ""),
+        "last_sync_at": raw_strava.get("last_sync_at"),
+        "last_error": raw_strava.get("last_error"),
+    }
+    return jsonify({"state": safe_state, "metrics": metrics_json})
+
+
+@app.post("/api/strava/config")
+@require_api_key
+def api_strava_config():
+    data = request.get_json(silent=True) or {}
+    state = storage.load_state()
+    strava = state.setdefault("strava", {})
+    if data.get("client_id") is not None:
+        strava["client_id"] = str(data["client_id"]).strip()
+    if data.get("client_secret") and str(data["client_secret"]).strip():
+        strava["client_secret"] = str(data["client_secret"]).strip()
+    storage.save_state(state)
+    return jsonify({"ok": True})
+
+
+@app.get("/strava/connect")
+@require_api_key
+def strava_connect():
+    from flask import redirect
+
+    state = storage.load_state()
+    if not (state.get("strava") or {}).get("client_id") or not (state.get("strava") or {}).get("client_secret"):
+        return Response("Set Strava Client ID and Client Secret first in /manage.", status=400, mimetype="text/plain")
+    base = request.url_root.rstrip("/")
+    # Ensure HTTPS when behind PythonAnywhere/Render reverse proxy
+    if request.headers.get("X-Forwarded-Proto") == "https" and base.startswith("http://"):
+        base = "https://" + base[7:]
+    redirect_uri = f"{base}/strava/callback"
+    auth_url = build_authorize_url(state, redirect_uri)
+    storage.save_state(state)
+    return redirect(auth_url)
+
+
+@app.get("/strava/callback")
+def strava_callback():
+    from flask import redirect
+
+    err = request.args.get("error")
+    if err:
+        return redirect(f"/manage?strava_error={err}")
+    code = request.args.get("code", "").strip()
+    incoming_state = request.args.get("state", "").strip()
+    state = storage.load_state()
+    expected_state = (state.get("strava") or {}).get("oauth_state", "")
+    if not code or not expected_state or not hmac.compare_digest(incoming_state, expected_state):
+        return Response("Invalid Strava OAuth state. Try connecting again from /manage.", status=400, mimetype="text/plain")
+    try:
+        exchange_code(state, code)
+        sync_strava_if_needed(state, force=True)
+        storage.save_state(state)
+        return redirect("/manage?strava=connected")
+    except Exception as exc:
+        return Response(f"Strava connection failed: {exc}", status=500, mimetype="text/plain")
+
+
+@app.post("/api/strava/sync")
+@require_api_key
+def api_strava_sync():
+    state = storage.load_state()
+    ok, msg = sync_strava_if_needed(state, force=True)
+    storage.save_state(state)
+    return jsonify({"ok": ok, "message": msg})
+
+
+@app.post("/api/strava/disconnect")
+@require_api_key
+def api_strava_disconnect():
+    state = storage.load_state()
+    strava = state.setdefault("strava", {})
+    for k in ("access_token", "refresh_token", "expires_at", "athlete_name", "last_sync_at", "last_error"):
+        strava[k] = "" if k in ("access_token", "refresh_token", "athlete_name") else (0 if k == "expires_at" else None)
+    storage.save_state(state)
+    return jsonify({"ok": True})
 
 
 @app.post("/api/intel/refresh")

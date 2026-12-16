@@ -306,6 +306,31 @@
       <!-- TAB 2: HEALTH -->
       <section class="tab-pane" id="tab-health">
         <div class="card">
+          <h2>Strava Auto-Sync (Zepp Workouts)
+            <span id="stravaBadge" class="sub-pill">Not Connected</span>
+          </h2>
+          <p style="font-size:12.5px; color:var(--muted); margin:0 0 10px 0; line-height:1.45;">
+            Link <strong>Zepp &rarr; Strava</strong> in the Zepp app, then create a free Strava API app at <code>strava.com/settings/api</code> (Authorization Callback Domain: <code id="stravaDomain"></code>).
+          </p>
+          <div class="grid2">
+            <div>
+              <label>Strava Client ID</label>
+              <input type="text" id="sClientId" placeholder="e.g. 123456">
+            </div>
+            <div>
+              <label>Strava Client Secret</label>
+              <input type="password" id="sClientSecret" placeholder="Enter to set/update">
+            </div>
+          </div>
+          <div id="stravaErrorMsg" style="color:#fca5a5; font-size:12px; margin-top:6px; display:none;"></div>
+          <div class="row" style="margin-top:10px; flex-wrap:wrap;">
+            <button onclick="connectStrava()" style="flex:1;">Save &amp; Connect Strava</button>
+            <button class="secondary" onclick="syncStravaNow()" id="btnStravaSync" style="display:none;">Sync Now</button>
+            <button class="danger" onclick="disconnectStrava()" id="btnStravaDisc" style="display:none;">Disconnect</button>
+          </div>
+        </div>
+
+        <div class="card">
           <h2>Update Health Stats (Zepp / Manual)</h2>
           <div class="grid2">
             <div>
@@ -785,6 +810,19 @@
 
       // Sync & endpoints
       const origin = window.location.origin;
+      document.getElementById("stravaDomain").textContent = window.location.hostname;
+      const st = state.strava || {};
+      document.getElementById("sClientId").value = st.client_id || "";
+      document.getElementById("stravaBadge").textContent = st.connected ? ("Connected: " + (st.athlete_name || "Strava")) : "Not Connected";
+      document.getElementById("btnStravaSync").style.display = st.connected ? "inline-block" : "none";
+      document.getElementById("btnStravaDisc").style.display = st.connected ? "inline-block" : "none";
+      const sErr = document.getElementById("stravaErrorMsg");
+      if (st.last_error) {
+        sErr.textContent = "Last Strava sync error: " + st.last_error;
+        sErr.style.display = "block";
+      } else {
+        sErr.style.display = "none";
+      }
       document.getElementById("syncEndpointUrl").textContent = origin + "/api/health";
       const kLink = HAS_KINDLE_TOKEN ? "/?token=YOUR_KINDLE_TOKEN" : "/";
       document.getElementById("openKindleLink").href = kLink;
@@ -897,6 +935,29 @@
       if (!confirm("Clear all old/sample health numbers to 0?")) return;
       await apiFetch("/api/health/clear", { method: "POST", body: "{}" });
       showToast("Health data reset to 0!");
+      loadState();
+    }
+
+    async function connectStrava() {
+      const cid = document.getElementById("sClientId").value.trim();
+      const csec = document.getElementById("sClientSecret").value.trim();
+      if (!cid) { showToast("Enter Client ID"); return; }
+      await apiFetch("/api/strava/config", {
+        method: "POST",
+        body: JSON.stringify({ client_id: cid, client_secret: csec })
+      });
+      window.location.href = "/strava/connect?key=" + encodeURIComponent(getApiKey());
+    }
+
+    async function syncStravaNow() {
+      const res = await apiFetch("/api/strava/sync", { method: "POST", body: "{}" });
+      showToast(res.message || "Strava synced!");
+      loadState();
+    }
+
+    async function disconnectStrava() {
+      await apiFetch("/api/strava/disconnect", { method: "POST", body: "{}" });
+      showToast("Strava disconnected");
       loadState();
     }
 
