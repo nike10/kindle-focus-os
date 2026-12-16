@@ -306,7 +306,26 @@
       <!-- TAB 2: HEALTH -->
       <section class="tab-pane" id="tab-health">
         <div class="card">
-          <h2>Strava Auto-Sync (Zepp Workouts)
+          <h2>Intervals.icu Auto-Sync (100% Free Zepp)
+            <span id="ivBadge" class="sub-pill">Not Connected</span>
+          </h2>
+          <p style="font-size:12.5px; color:var(--muted); margin:0 0 10px 0; line-height:1.45;">
+            1) Create a free account at <strong>intervals.icu</strong> &rarr; <strong>Settings &rarr; Amazfit / Zepp</strong> (or link in Zepp app &rarr; Third-party accounts).<br>
+            2) Copy your <strong>API Key</strong> from Intervals.icu <strong>Settings &rarr; Developer Settings</strong> and paste below.
+          </p>
+          <div class="row">
+            <input type="password" id="ivApiKey" placeholder="Paste Intervals.icu API Key">
+            <button onclick="saveIntervalsKey()">Save &amp; Sync</button>
+          </div>
+          <div id="ivErrorMsg" style="color:#fca5a5; font-size:12px; margin-top:6px; display:none;"></div>
+          <div class="row" style="margin-top:8px;">
+            <button class="secondary small" onclick="syncIntervalsNow()" id="btnIvSync" style="display:none;">Sync Now</button>
+            <button class="danger" onclick="disconnectIntervals()" id="btnIvDisc" style="display:none;">Disconnect</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Strava Auto-Sync (Requires Strava Sub)
             <span id="stravaBadge" class="sub-pill">Not Connected</span>
           </h2>
           <p style="font-size:12.5px; color:var(--muted); margin:0 0 10px 0; line-height:1.45;">
@@ -810,6 +829,17 @@
 
       // Sync & endpoints
       const origin = window.location.origin;
+      const iv = state.intervals || {};
+      document.getElementById("ivBadge").textContent = iv.connected ? "Connected" : "Not Connected";
+      document.getElementById("btnIvSync").style.display = iv.connected ? "inline-block" : "none";
+      document.getElementById("btnIvDisc").style.display = iv.connected ? "inline-block" : "none";
+      const ivErr = document.getElementById("ivErrorMsg");
+      if (iv.last_error) {
+        ivErr.textContent = "Last sync error: " + iv.last_error;
+        ivErr.style.display = "block";
+      } else {
+        ivErr.style.display = "none";
+      }
       document.getElementById("stravaDomain").textContent = window.location.hostname;
       const st = state.strava || {};
       document.getElementById("sClientId").value = st.client_id || "";
@@ -935,6 +965,30 @@
       if (!confirm("Clear all old/sample health numbers to 0?")) return;
       await apiFetch("/api/health/clear", { method: "POST", body: "{}" });
       showToast("Health data reset to 0!");
+      loadState();
+    }
+
+    async function saveIntervalsKey() {
+      const k = document.getElementById("ivApiKey").value.trim();
+      if (!k) { showToast("Paste your Intervals.icu API Key"); return; }
+      const res = await apiFetch("/api/intervals/config", {
+        method: "POST",
+        body: JSON.stringify({ api_key: k })
+      });
+      document.getElementById("ivApiKey").value = "";
+      showToast(res.message || "Intervals.icu saved!");
+      loadState();
+    }
+
+    async function syncIntervalsNow() {
+      const res = await apiFetch("/api/intervals/sync", { method: "POST", body: "{}" });
+      showToast(res.message || "Synced!");
+      loadState();
+    }
+
+    async function disconnectIntervals() {
+      await apiFetch("/api/intervals/config", { method: "POST", body: JSON.stringify({ api_key: "" }) });
+      showToast("Intervals.icu disconnected");
       loadState();
     }
 

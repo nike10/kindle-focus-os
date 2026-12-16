@@ -8,6 +8,7 @@ from typing import Any
 from flask import Flask, Response, jsonify, render_template, request
 
 from intel import DEFAULT_NEWS_FEEDS, geocode_city, refresh_intel_if_needed
+from intervals import sync_intervals_if_needed
 from renderer import KINDLE_PRESETS, render_dashboard_png
 from storage import Storage, compute_metrics, get_local_now, new_id
 from strava import build_authorize_url, exchange_code, sync_strava_if_needed
@@ -95,8 +96,9 @@ def board_png():
         return Response("Forbidden", status=403, mimetype="text/plain")
     state = storage.load_state()
     _, intel_updated = refresh_intel_if_needed(state)
+    iv_updated, _ = sync_intervals_if_needed(state)
     strava_updated, _ = sync_strava_if_needed(state)
-    if intel_updated or strava_updated:
+    if intel_updated or iv_updated or strava_updated:
         storage.save_state(state)
     metrics = compute_metrics(state)
     profile = state.get("profile", {})
@@ -172,7 +174,34 @@ def api_get_state():
         "last_sync_at": raw_strava.get("last_sync_at"),
         "last_error": raw_strava.get("last_error"),
     }
+    raw_iv = state.get("intervals") or {}
+    safe_state["intervals"] = {
+        "connected": bool(raw_iv.get("api_key")),
+        "last_sync_at": raw_iv.get("last_sync_at"),
+        "last_error": raw_iv.get("last_error"),
+    }
     return jsonify({"state": safe_state, "metrics": metrics_json})
+
+
+@app.post("/api/intervals/config")
+@require_api_key
+def api_intervals_config():
+    data = request.get_json(silent=True) or {}
+    state = storage.load_state()
+    iv = state.setdefault("intervals", {})
+    iv["api_key"] = str(data.get("api_key", "")).strip()
+    ok, msg = sync_intervals_if_needed(state, force=True) if iv["api_key"] else (True, "Disconnected")
+    storage.save_state(state)
+    return jsonify({"ok": ok, "message": msg})
+
+
+@app.post("/api/intervals/sync")
+@require_api_key
+def api_intervals_sync():
+    state = storage.load_state()
+    ok, msg = sync_intervals_if_needed(state, force=True)
+    storage.save_state(state)
+    return jsonify({"ok": ok, "message": msg})
 
 
 @app.post("/api/strava/config")

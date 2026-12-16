@@ -51,6 +51,11 @@ def default_state() -> dict[str, Any]:
             "weather_desc": "Clear",
             "headlines": [],
         },
+        "intervals": {
+            "api_key": "",
+            "last_sync_at": None,
+            "last_error": None,
+        },
         "strava": {
             "client_id": "",
             "client_secret": "",
@@ -195,7 +200,7 @@ class Storage:
         loaded = json.loads(row_payload)
         # Merge top-level defaults for missing keys while preserving user lists/logs
         defaults = default_state()
-        for key in ("profile", "health", "vision", "intel_cache", "strava"):
+        for key in ("profile", "health", "vision", "intel_cache", "strava", "intervals"):
             if key not in loaded or not isinstance(loaded[key], dict):
                 loaded[key] = defaults[key]
             else:
