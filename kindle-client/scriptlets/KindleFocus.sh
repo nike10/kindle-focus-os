@@ -1,5 +1,5 @@
 #!/bin/sh
-# Name: Kindle Focus OS (2h Loop)
+# Name: Kindle Focus OS (Auto Loop)
 # Author: Kindle Focus OS
 # Icon: data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=
 
