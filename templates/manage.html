@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Kindle Board">
-  <title>Kindle Focus OS — iPhone Manager</title>
+  <title>Kindle Focus OS — Manager</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -32,28 +32,39 @@
       position: sticky;
       top: 0;
       z-index: 20;
-      background: rgba(11, 17, 32, 0.94);
+      background: rgba(11, 17, 32, 0.95);
       backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
-      padding: 12px 16px;
+      padding: 10px 16px;
+    }
+    .hdr-inner {
+      max-width: 780px;
+      margin: 0 auto;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
     }
-    header h1 { margin: 0; font-size: 17px; letter-spacing: 0.4px; }
-    .sub-pill {
+    header h1 { margin: 0; font-size: 16px; letter-spacing: 0.3px; }
+    .hdr-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
       font-size: 11px;
-      color: var(--accent);
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
       background: rgba(56, 189, 248, 0.12);
       border: 1px solid rgba(56, 189, 248, 0.3);
-      padding: 4px 8px;
-      border-radius: 999px;
+      color: var(--accent);
       white-space: nowrap;
     }
-    main { max-width: 720px; margin: 0 auto; padding: 14px; }
+    .pill.ok { background: rgba(34, 197, 94, 0.14); border-color: rgba(34, 197, 94, 0.35); color: #86efac; }
+    .pill.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.35); color: #fde68a; }
+    main { max-width: 780px; margin: 0 auto; padding: 14px; }
     .banner {
-      background: rgba(245, 158, 11, 0.14);
+      background: rgba(245, 158, 11, 0.12);
       border: 1px solid rgba(245, 158, 11, 0.4);
       color: #fde68a;
       border-radius: 12px;
@@ -61,6 +72,11 @@
       font-size: 12.5px;
       margin-bottom: 12px;
       line-height: 1.45;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
     }
     .card {
       background: var(--card);
@@ -71,103 +87,77 @@
     }
     .card h2 {
       margin: 0 0 10px 0;
-      font-size: 14px;
+      font-size: 13px;
       text-transform: uppercase;
       letter-spacing: 0.6px;
       color: var(--muted);
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
     }
-    .stat-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-    }
-    .stat-box {
-      background: var(--card2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 12px;
-    }
-    .stat-lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; }
-    .stat-val { font-size: 21px; font-weight: 700; margin-top: 2px; }
-    .stat-sub { font-size: 11.5px; color: var(--accent); margin-top: 2px; }
     .row { display: flex; gap: 8px; align-items: center; }
     .col { display: flex; flex-direction: column; gap: 8px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .grid5 { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 8px; }
+    label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
     input, select, textarea {
       width: 100%;
       background: #0b1222;
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 10px 12px;
+      padding: 9px 11px;
       font-size: 14px;
       font-family: inherit;
     }
-    textarea { min-height: 64px; resize: vertical; }
-    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
-    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    textarea { min-height: 60px; resize: vertical; }
     button {
       border: 0;
       border-radius: 10px;
-      padding: 10px 14px;
-      font-size: 14px;
+      padding: 9px 14px;
+      font-size: 13.5px;
       font-weight: 600;
       cursor: pointer;
       background: var(--accent);
       color: #082f49;
       white-space: nowrap;
     }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
     button.secondary { background: var(--card2); color: var(--text); border: 1px solid var(--border); }
-    button.danger { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); padding: 7px 10px; font-size: 12px; }
-    button.small { padding: 7px 10px; font-size: 12px; }
-    .item-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
+    button.danger { background: rgba(239, 68, 68, 0.15); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+    button.small { padding: 6px 10px; font-size: 12px; }
+    .preview-wrap {
+      background: #ffffff;
+      border-radius: 10px;
+      padding: 8px;
+      border: 2px solid var(--border);
+    }
+    .preview-wrap img { width: 100%; max-width: 560px; margin: 0 auto; height: auto; display: block; border-radius: 4px; }
+    .wm-table { width: 100%; border-collapse: collapse; }
+    .wm-table th {
+      text-align: left;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 0 6px 8px 2px;
+      font-weight: 600;
+    }
+    .wm-table td { padding: 4px 4px; vertical-align: middle; }
+    .wm-table td:first-child { font-size: 13px; font-weight: 600; width: 34%; padding-left: 2px; }
+    .item-box {
       padding: 10px 12px;
       background: var(--card2);
       border: 1px solid var(--border);
       border-radius: 10px;
       margin-bottom: 8px;
     }
-    .check-btn {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      background: none;
-      border: 0;
-      padding: 0;
-      color: var(--text);
-      text-align: left;
-      flex: 1;
-      font-size: 14.5px;
-      font-weight: 500;
-    }
-    .box {
-      width: 22px;
-      height: 22px;
-      border-radius: 6px;
-      border: 2px solid var(--accent);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      font-size: 13px;
-      font-weight: 800;
-    }
-    .box.done { background: var(--green); border-color: var(--green); color: #052e16; }
-    .done-text { text-decoration: line-through; color: var(--muted); }
-    .streak {
-      font-size: 11px;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 999px;
-      background: rgba(34, 197, 94, 0.16);
-      color: #86efac;
-    }
+    .bar-bg { height: 6px; border-radius: 999px; background: #0b1222; overflow: hidden; margin-top: 6px; }
+    .bar-fill { height: 100%; background: var(--accent); border-radius: 999px; }
+    .muted-note { font-size: 12px; color: var(--muted); line-height: 1.45; }
+    .err-note { font-size: 12px; color: #fca5a5; margin-top: 6px; display: none; }
     .tab-pane { display: none; }
     .tab-pane.active { display: block; }
     nav.bottom-nav {
@@ -179,30 +169,28 @@
       background: rgba(11, 17, 32, 0.96);
       backdrop-filter: blur(12px);
       border-top: 1px solid var(--border);
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      display: flex;
+      justify-content: center;
       padding-bottom: env(safe-area-inset-bottom);
+    }
+    .nav-inner {
+      width: 100%;
+      max-width: 780px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
     }
     nav.bottom-nav button {
       background: none;
       color: var(--muted);
       border-radius: 0;
-      padding: 12px 4px;
-      font-size: 12px;
+      padding: 12px 6px;
+      font-size: 12.5px;
       font-weight: 600;
     }
     nav.bottom-nav button.active {
       color: var(--accent);
       border-top: 2px solid var(--accent);
     }
-    .preview-wrap {
-      background: #ffffff;
-      border-radius: 10px;
-      padding: 8px;
-      border: 2px solid var(--border);
-      margin-top: 8px;
-    }
-    .preview-wrap img { width: 100%; height: auto; display: block; border-radius: 4px; }
     pre {
       background: #060a14;
       border: 1px solid var(--border);
@@ -212,6 +200,7 @@
       font-size: 12px;
       color: #bae6fd;
       line-height: 1.45;
+      margin: 8px 0;
     }
     .toast {
       position: fixed;
@@ -226,14 +215,23 @@
       border-radius: 999px;
       z-index: 50;
       display: none;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      max-width: 90%;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
     }
   </style>
 </head>
 <body>
   <header>
-    <h1>Kindle Focus OS</h1>
-    <span class="sub-pill" id="syncStatus">Loading...</span>
+    <div class="hdr-inner">
+      <div>
+        <h1>Kindle Focus OS</h1>
+        <div class="hdr-sub" id="syncStatus">Loading...</div>
+      </div>
+      <div class="row">
+        <button id="btnSyncAll" class="small" onclick="syncAllNow()" style="display:none;">Sync Now</button>
+      </div>
+    </div>
   </header>
 
   <div class="toast" id="toast">Saved</div>
@@ -241,14 +239,14 @@
   <main>
     {% if is_default_key %}
     <div class="banner">
-      <strong>Local / Demo Mode:</strong> Using default key <code>dev-kindle-key</code>. When deploying to the cloud, set <code>API_KEY</code> and <code>KINDLE_TOKEN</code> environment variables.
+      <span><strong>Local Mode:</strong> Using default key <code>dev-kindle-key</code>. Set <code>API_KEY</code> and <code>KINDLE_TOKEN</code> on PythonAnywhere.</span>
     </div>
     {% endif %}
 
-    <!-- Auth Bar (shown if unauthorized) -->
+    <!-- Auth Bar -->
     <div class="card" id="authCard" style="display:none;">
       <h2>Unlock Manager</h2>
-      <p style="font-size:13px; color:var(--muted); margin-top:0;">Enter your server <code>API_KEY</code> to manage your board from this iPhone.</p>
+      <p class="muted-note" style="margin-top:0;">Enter your server <code>API_KEY</code> to manage your Kindle board.</p>
       <div class="row">
         <input type="password" id="apiKeyInput" placeholder="Enter API_KEY">
         <button onclick="saveApiKey()">Unlock</button>
@@ -256,147 +254,134 @@
     </div>
 
     <div id="appBody" style="display:none;">
-      <!-- TAB 1: TODAY -->
-      <section class="tab-pane active" id="tab-today">
+      <div id="densityNotice" class="banner" style="display:none;">
+        <span>Your laptop link is currently using the old <strong>Detailed</strong> layout while your Kindle shows the <strong>4-Block Glanceable</strong> layout.</span>
+        <button class="small" onclick="switchToGlanceable()">Match Kindle Layout</button>
+      </div>
+
+      <!-- TAB 1: DASHBOARD & ACTIVITY -->
+      <section class="tab-pane active" id="tab-dashboard">
+        <!-- Zepp / Intervals Quick Sync Card -->
         <div class="card">
-          <h2>Health Snapshot <span id="todayDateLbl" style="font-size:11px; color:var(--accent);"></span></h2>
-          <div class="stat-grid">
-            <div class="stat-box">
-              <div class="stat-lbl">Today's Steps</div>
-              <div class="stat-val" id="snapStepsToday">0</div>
-              <div class="stat-sub" id="snapTodayDist">Walk: 0 • Run: 0 • Cycle: 0</div>
+          <h2>
+            <span>Zepp Auto-Sync (Intervals.icu)</span>
+            <span id="ivBadge" class="pill warn">Not Connected</span>
+          </h2>
+
+          <div id="ivConnectedBar" style="display:none;">
+            <div class="row" style="justify-content:space-between; flex-wrap:wrap;">
+              <span class="muted-note" id="ivLastSyncTop">Ready to sync workouts &amp; steps</span>
+              <div class="row">
+                <button class="small" onclick="syncIntervalsNow()">Sync Zepp Now</button>
+                <button class="small secondary" onclick="toggleIvSetup()">Key / Settings</button>
+              </div>
             </div>
-            <div class="stat-box">
-              <div class="stat-lbl">Walk / Run (Week)</div>
-              <div class="stat-val" id="snapWeekDist">0.0 km</div>
-              <div class="stat-sub" id="snapMonthDist">Month: 0.0 km</div>
+          </div>
+
+          <div id="ivSetupBox" style="margin-top:8px;">
+            <p class="muted-note" style="margin:0 0 8px 0;">
+              Link <strong>Amazfit / Zepp</strong> in <strong>intervals.icu → Settings</strong>, then paste your Intervals.icu Developer <strong>API Key</strong> below.
+            </p>
+            <div class="row">
+              <input type="password" id="ivApiKey" placeholder="Paste Intervals.icu API Key">
+              <button onclick="saveIntervalsKey('ivApiKey')">Save &amp; Sync</button>
+              <button id="btnIvDiscQuick" class="danger small" onclick="disconnectIntervals()" style="display:none;">Disconnect</button>
             </div>
-            <div class="stat-box">
-              <div class="stat-lbl">Cycling (Wk / Mo)</div>
-              <div class="stat-val" id="snapCycle">0.0 km</div>
-              <div class="stat-sub" id="snapWorkouts">Workouts: 0 wk / 0 mo</div>
+          </div>
+          <div id="ivErrorMsg" class="err-note"></div>
+        </div>
+
+        <!-- Live Kindle Screen -->
+        <div class="card">
+          <h2>
+            <span>Kindle Screen Preview</span>
+            <div class="row">
+              <a id="openKindleLink" href="/" target="_blank" style="color:var(--accent); font-size:12px; text-decoration:none; text-transform:none; letter-spacing:0;">Open Full View &rarr;</a>
+              <button class="small secondary" onclick="refreshPreview()">Refresh</button>
             </div>
-            <div class="stat-box">
-              <div class="stat-lbl">Weather</div>
-              <div class="stat-val" id="snapTemp">--°C</div>
-              <div class="stat-sub" id="snapCity">Bimbisar Nagar, Mumbai</div>
+          </h2>
+          <div class="preview-wrap">
+            <img id="previewImg" src="" alt="Kindle Preview">
+          </div>
+        </div>
+
+        <!-- Today's Activity -->
+        <div class="card">
+          <h2>Today's Activity <span id="todayDateLbl" class="pill">Today</span></h2>
+          <div class="grid5">
+            <div>
+              <label>Steps</label>
+              <input type="number" id="inStepsToday" min="0">
+            </div>
+            <div>
+              <label>Walking (km)</label>
+              <input type="number" id="inWalkToday" step="0.1" min="0">
+            </div>
+            <div>
+              <label>Running (km)</label>
+              <input type="number" id="inRunToday" step="0.1" min="0">
+            </div>
+            <div>
+              <label>Cycling (km)</label>
+              <input type="number" id="inCycleToday" step="0.1" min="0">
+            </div>
+            <div>
+              <label>Workouts</label>
+              <input type="number" id="inWorkoutsToday" min="0">
             </div>
           </div>
         </div>
 
+        <!-- Week & Month Activity -->
         <div class="card">
-          <h2>Today's Top Priorities</h2>
-          <div id="prioritiesList"></div>
-          <div class="row" style="margin-top:8px;">
-            <input type="text" id="newPriority" placeholder="Add a priority for today...">
-            <button onclick="addPriority()">Add</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <h2>Daily Habits &amp; Streaks</h2>
-          <div id="habitsList"></div>
-          <div class="row" style="margin-top:8px;">
-            <input type="text" id="newHabit" placeholder="Add a daily habit...">
-            <button onclick="addHabit()">Add</button>
+          <h2>Week &amp; Month Activity</h2>
+          <table class="wm-table">
+            <thead>
+              <tr>
+                <th>Metric</th>
+                <th>This Week</th>
+                <th>This Month</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Steps</td>
+                <td><input type="number" id="inStepsWeek" min="0"></td>
+                <td><input type="number" id="inStepsMonth" min="0"></td>
+              </tr>
+              <tr>
+                <td>Walking (km)</td>
+                <td><input type="number" id="inWalkWeek" step="0.1" min="0"></td>
+                <td><input type="number" id="inWalkMonth" step="0.1" min="0"></td>
+              </tr>
+              <tr>
+                <td>Running (km)</td>
+                <td><input type="number" id="inRunWeek" step="0.1" min="0"></td>
+                <td><input type="number" id="inRunMonth" step="0.1" min="0"></td>
+              </tr>
+              <tr>
+                <td>Cycling (km)</td>
+                <td><input type="number" id="inCycleWeek" step="0.1" min="0"></td>
+                <td><input type="number" id="inCycleMonth" step="0.1" min="0"></td>
+              </tr>
+              <tr>
+                <td>Workouts</td>
+                <td><input type="number" id="inWorkoutsWeek" min="0"></td>
+                <td><input type="number" id="inWorkoutsMonth" min="0"></td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="row" style="margin-top:12px;">
+            <button onclick="pushHealthUpdate()" style="flex:1;">Save Changes &amp; Update Kindle</button>
+            <button class="danger" onclick="clearSampleHealth()">Reset to 0</button>
           </div>
         </div>
       </section>
 
-      <!-- TAB 2: HEALTH -->
-      <section class="tab-pane" id="tab-health">
+      <!-- TAB 2: GOALS & VISION -->
+      <section class="tab-pane" id="tab-goals">
         <div class="card">
-          <h2>Intervals.icu Auto-Sync (100% Free Zepp)
-            <span id="ivBadge" class="sub-pill">Not Connected</span>
-          </h2>
-          <p style="font-size:12.5px; color:var(--muted); margin:0 0 10px 0; line-height:1.45;">
-            1) Create a free account at <strong>intervals.icu</strong> &rarr; <strong>Settings &rarr; Amazfit / Zepp</strong> (or link in Zepp app &rarr; Third-party accounts).<br>
-            2) Copy your <strong>API Key</strong> from Intervals.icu <strong>Settings &rarr; Developer Settings</strong> and paste below.
-          </p>
-          <div class="row">
-            <input type="password" id="ivApiKey" placeholder="Paste Intervals.icu API Key">
-            <button onclick="saveIntervalsKey()">Save &amp; Sync</button>
-          </div>
-          <div id="ivLastSync" style="color:var(--muted); font-size:12px; margin-top:6px;"></div>
-          <div id="ivErrorMsg" style="color:#fca5a5; font-size:12px; margin-top:6px; display:none;"></div>
-          <div class="row" style="margin-top:8px;">
-            <button class="secondary small" onclick="syncIntervalsNow()" id="btnIvSync" style="display:none;">Sync Now</button>
-            <button class="danger" onclick="disconnectIntervals()" id="btnIvDisc" style="display:none;">Disconnect</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <h2>Update Health Stats (Zepp / Manual)</h2>
-          <div class="grid2">
-            <div>
-              <label>Steps Today</label>
-              <input type="number" id="inStepsToday" min="0">
-            </div>
-            <div>
-              <label>Workouts Today</label>
-              <input type="number" id="inWorkoutsToday" min="0">
-            </div>
-            <div>
-              <label>Walking Today (km)</label>
-              <input type="number" id="inWalkToday" step="0.1" min="0">
-            </div>
-            <div>
-              <label>Running Today (km)</label>
-              <input type="number" id="inRunToday" step="0.1" min="0">
-            </div>
-            <div>
-              <label>Cycling Today (km)</label>
-              <input type="number" id="inCycleToday" step="0.1" min="0">
-            </div>
-            <div>
-              <label>Steps This Week</label>
-              <input type="number" id="inStepsWeek" min="0">
-            </div>
-            <div>
-              <label>Steps This Month</label>
-              <input type="number" id="inStepsMonth" min="0">
-            </div>
-            <div>
-              <label>Walking Week (km)</label>
-              <input type="number" id="inWalkWeek" step="0.1" min="0">
-            </div>
-            <div>
-              <label>Walking Month (km)</label>
-              <input type="number" id="inWalkMonth" step="0.1" min="0">
-            </div>
-            <div>
-              <label>Running Week (km)</label>
-              <input type="number" id="inRunWeek" step="0.1" min="0">
-            </div>
-            <div>
-              <label>Running Month (km)</label>
-              <input type="number" id="inRunMonth" step="0.1" min="0">
-            </div>
-            <div>
-              <label>Cycling Week (km)</label>
-              <input type="number" id="inCycleWeek" step="0.1" min="0">
-            </div>
-            <div>
-              <label>Cycling Month (km)</label>
-              <input type="number" id="inCycleMonth" step="0.1" min="0">
-            </div>
-            <div>
-              <label>Workouts Week</label>
-              <input type="number" id="inWorkoutsWeek" min="0">
-            </div>
-            <div>
-              <label>Workouts Month</label>
-              <input type="number" id="inWorkoutsMonth" min="0">
-            </div>
-          </div>
-          <div class="row" style="margin-top:12px;">
-            <button onclick="pushHealthUpdate()" style="flex:1;">Save &amp; Update Kindle</button>
-            <button class="danger" onclick="clearSampleHealth()">Reset to 0</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <h2>Fitness Targets</h2>
+          <h2>Activity Targets</h2>
           <div class="grid2">
             <div>
               <label>Daily Step Goal</label>
@@ -415,14 +400,9 @@
               <input type="number" id="tWorkoutsWeekly">
             </div>
           </div>
-          <div class="row" style="margin-top:12px;">
-            <button class="secondary" onclick="saveTargets()" style="flex:1;">Save Targets</button>
-          </div>
+          <button class="secondary" onclick="saveTargets()" style="margin-top:10px; width:100%;">Save Targets</button>
         </div>
-      </section>
 
-      <!-- TAB 3: GOALS & VISION -->
-      <section class="tab-pane" id="tab-goals">
         <div class="card">
           <h2>Goal Board</h2>
           <div id="goalsList"></div>
@@ -431,67 +411,87 @@
             <div class="grid2">
               <div>
                 <label>New Goal Title</label>
-                <input type="text" id="gTitle" placeholder="e.g. Half Marathon Prep">
+                <input type="text" id="gTitle" placeholder="e.g. Monthly Run Distance">
               </div>
               <div>
-                <label>Data Source</label>
+                <label>Auto-Track Source</label>
                 <select id="gSource">
                   <option value="manual">Manual Progress</option>
-                  <option value="walk_week_km">Auto: Weekly Walking (km)</option>
-                  <option value="walk_month_km">Auto: Monthly Walking (km)</option>
-                  <option value="cycle_week_km">Auto: Weekly Cycling (km)</option>
-                  <option value="cycle_month_km">Auto: Monthly Cycling (km)</option>
+                  <option value="steps_today">Auto: Today Steps</option>
                   <option value="steps_week">Auto: Weekly Steps</option>
                   <option value="steps_month">Auto: Monthly Steps</option>
-                  <option value="steps_today">Auto: Today Steps</option>
+                  <option value="walk_week_km">Auto: Weekly Walking (km)</option>
+                  <option value="walk_month_km">Auto: Monthly Walking (km)</option>
                   <option value="run_week_km">Auto: Weekly Run (km)</option>
                   <option value="run_month_km">Auto: Monthly Run (km)</option>
+                  <option value="cycle_week_km">Auto: Weekly Cycling (km)</option>
+                  <option value="cycle_month_km">Auto: Monthly Cycling (km)</option>
                   <option value="workouts_week">Auto: Weekly Workouts</option>
                   <option value="workouts_month">Auto: Monthly Workouts</option>
                 </select>
               </div>
             </div>
-            <div class="grid2">
+            <div class="grid3">
               <div>
                 <label>Current</label>
                 <input type="number" id="gCurrent" step="0.1" value="0">
               </div>
               <div>
-                <label>Target &amp; Unit</label>
-                <div class="row">
-                  <input type="number" id="gTarget" step="0.1" value="100">
-                  <input type="text" id="gUnit" placeholder="unit" style="width:90px;">
-                </div>
+                <label>Target</label>
+                <input type="number" id="gTarget" step="0.1" value="100">
+              </div>
+              <div>
+                <label>Unit</label>
+                <input type="text" id="gUnit" placeholder="km / steps">
               </div>
             </div>
-            <button onclick="addGoal()">Add Goal Card</button>
+            <button onclick="addGoal()">Add Goal</button>
           </div>
         </div>
 
         <div class="card">
-          <h2>Vision Board Pillars &amp; Quote</h2>
+          <h2>Vision Statement &amp; Quote</h2>
           <div id="visionPillars" class="col"></div>
-          <div style="margin-top:10px;">
-            <label>Daily Quote</label>
-            <textarea id="vQuoteText"></textarea>
-          </div>
-          <div style="margin-top:8px;">
-            <label>Quote Author</label>
-            <input type="text" id="vQuoteAuthor">
-          </div>
-          <button onclick="saveVision()" style="margin-top:12px; width:100%;">Save Vision Board</button>
-        </div>
-
-        <div class="card">
-          <h2>Kindle Display Settings</h2>
-          <div class="grid2">
+          <div class="grid2" style="margin-top:10px;">
             <div>
-              <label>Board Title</label>
-              <input type="text" id="pTitle">
+              <label>Daily Quote</label>
+              <textarea id="vQuoteText"></textarea>
             </div>
             <div>
-              <label>Subtitle</label>
-              <input type="text" id="pTheme">
+              <label>Quote Author</label>
+              <input type="text" id="vQuoteAuthor">
+            </div>
+          </div>
+          <button onclick="saveVision()" style="margin-top:10px; width:100%;">Save Vision</button>
+        </div>
+      </section>
+
+      <!-- TAB 3: SETTINGS & SETUP -->
+      <section class="tab-pane" id="tab-settings">
+        <div class="card">
+          <h2>Weather &amp; Kindle Display</h2>
+          <div class="grid2">
+            <div>
+              <label>Location / City (Weather)</label>
+              <input type="text" id="pCity" placeholder="e.g. Bimbisar Nagar, Mumbai">
+            </div>
+            <div>
+              <label>Kindle Refresh Cycle (mins)</label>
+              <input type="number" id="pCycleMins" min="15" max="1440" value="120">
+            </div>
+            <div>
+              <label>Display Density</label>
+              <select id="pDensity">
+                <option value="glance">Glanceable (4-Block Kindle View)</option>
+                <option value="detailed">Detailed (Legacy Multi-Card)</option>
+              </select>
+            </div>
+            <div>
+              <label>Orientation</label>
+              <select id="pLandscape">
+                <option value="1">Landscape (Table View)</option>
+                <option value="0">Portrait</option>
+              </select>
             </div>
             <div>
               <label>Kindle Screen Size</label>
@@ -502,95 +502,29 @@
               </select>
             </div>
             <div>
-              <label>Orientation</label>
-              <select id="pLandscape">
-                <option value="1">Landscape (Horizontal — Table View)</option>
-                <option value="0">Portrait (Vertical)</option>
-              </select>
-            </div>
-            <div>
-              <label>Display Density</label>
-              <select id="pDensity">
-                <option value="glance">Glanceable (Big Fonts for Distance)</option>
-                <option value="detailed">Detailed (All Widgets)</option>
-              </select>
-            </div>
-            <div>
-              <label>Auto-Refresh (seconds)</label>
-              <input type="number" id="pRefresh" min="60" max="86400">
-            </div>
-            <div>
               <label>Timezone Offset (mins)</label>
               <input type="number" id="pTz" placeholder="330 = IST (+5:30)">
             </div>
-          </div>
-          <button class="secondary" onclick="saveProfile()" style="margin-top:12px; width:100%;">Save Display Settings</button>
-        </div>
-
-        <div class="card">
-          <h2>Weather &amp; Important News (Auto 2-3h)</h2>
-          <div class="col">
-            <div class="grid2">
-              <div>
-                <label>City (for Temperature)</label>
-                <input type="text" id="pCity" placeholder="e.g. Bengaluru, Mumbai, Delhi">
-              </div>
-              <div>
-                <label>Refresh Interval (mins)</label>
-                <input type="number" id="pIntelMins" min="15" max="1440" value="150">
-              </div>
+            <div>
+              <label>Board Title</label>
+              <input type="text" id="pTitle">
             </div>
             <div>
-              <label>News Feed Preset</label>
-              <select id="pNewsPreset" onchange="document.getElementById('pNewsRss').value = this.value">
-                <option value="">Custom RSS URL below</option>
-                {% for name, url in news_feeds %}
-                <option value="{{ url }}">{{ name }}</option>
-                {% endfor %}
-              </select>
-            </div>
-            <div>
-              <label>News RSS URL</label>
-              <input type="text" id="pNewsRss" placeholder="https://feeds.bbci.co.uk/news/world/rss.xml">
-            </div>
-            <div class="row">
-              <button onclick="saveIntelSettings()" style="flex:1;">Save &amp; Fetch Now</button>
-              <button class="secondary" onclick="forceRefreshIntel()">Refresh Only</button>
+              <label>Subtitle</label>
+              <input type="text" id="pTheme">
             </div>
           </div>
-        </div>
-      </section>
-
-      <!-- TAB 4: SYNC & KINDLE PREVIEW -->
-      <section class="tab-pane" id="tab-sync">
-        <div class="card">
-          <h2>Live Kindle Screen Preview
-            <button class="small secondary" onclick="refreshPreview()">Refresh</button>
-          </h2>
-          <div class="row" style="margin-bottom:8px;">
-            <a id="openKindleLink" href="/" target="_blank" style="color:var(--accent); font-size:13px;">Open Full Kindle View &rarr;</a>
-            <span style="color:var(--muted); font-size:12px;" id="kindleUrlDisplay"></span>
-          </div>
-          <div class="preview-wrap">
-            <img id="previewImg" src="" alt="Kindle Preview">
-          </div>
+          <button onclick="saveDisplayAndWeather()" style="margin-top:12px; width:100%;">Save Display &amp; Refresh Weather</button>
         </div>
 
         <div class="card">
-          <h2>iPhone Shortcuts Setup (Zepp &rarr; Apple Health &rarr; Kindle)</h2>
-          <ol style="font-size:13px; color:var(--text); padding-left:18px; line-height:1.55;">
-            <li>Use <strong>Intervals.icu Auto-Sync</strong> (Health tab) for automatic Running, Walking, Cycling &amp; Workouts from <strong>Zepp</strong>.</li>
-            <li>For automatic live daily <strong>Steps</strong>, open <strong>Zepp App</strong> &rarr; <em>Profile &rarr; Add accounts &rarr; Apple Health</em> so Steps sync into Apple Health.</li>
-            <li>In iPhone <strong>Shortcuts</strong> &rarr; create <strong>Find Health Samples</strong> (<em>Type: Steps</em>, <em>Start Date: is today</em>) &rarr; <strong>Calculate Sum</strong>, then add an Automation when <em>Zepp</em> closes.</li>
-            <li>Add <strong>Get Contents of URL</strong>:
-              <ul>
-                <li>URL: <code id="syncEndpointUrl"></code></li>
-                <li>Method: <code>POST</code></li>
-                <li>Header: <code>X-API-Key: &lt;your API_KEY&gt;</code></li>
-                <li>Request Body (JSON):</li>
-              </ul>
-            </li>
-          </ol>
+          <h2>Optional iPhone Shortcut (Live Steps)</h2>
+          <p class="muted-note" style="margin-top:0;">
+            Intervals.icu pulls workouts &amp; steps from Zepp automatically. If you also want instant daytime steps pushed when closing Zepp, trigger <code>POST</code> in Apple Shortcuts to:
+          </p>
+          <div class="row" style="margin-bottom:6px; flex-wrap:wrap;">
+            <code id="syncEndpointUrl" style="font-size:12px; word-break:break-all;"></code>
+          </div>
           <pre id="shortcutJson"></pre>
           <div class="row">
             <button class="secondary small" onclick="copyShortcutJson()">Copy JSON</button>
@@ -599,9 +533,10 @@
         </div>
 
         <div class="card">
-          <h2>Keep Old Kindle Awake</h2>
-          <p style="font-size:13px; color:var(--muted); margin:0; line-height:1.5;">
-            Bookmark your Kindle URL in <strong>Experimental Browser</strong>. On many older Kindles, you can stop auto-sleep by tapping the home search bar, typing <code>~ds</code> (or <code>;debugOn</code> then <code>~ds</code>), and pressing Enter. Restart the Kindle anytime to restore normal sleep.
+          <h2>Kindle Hardware Info</h2>
+          <p class="muted-note" style="margin:0;">
+            Kindle URL: <code id="kindleUrlDisplay" style="word-break:break-all;"></code><br>
+            Your Kindle auto-wakes on its configured cycle (2h), renders the latest image, and goes back to sleep.
           </p>
         </div>
       </section>
@@ -609,16 +544,18 @@
   </main>
 
   <nav class="bottom-nav">
-    <button class="active" onclick="switchTab('today', this)">Today</button>
-    <button onclick="switchTab('health', this)">Health</button>
-    <button onclick="switchTab('goals', this)">Goals &amp; Vision</button>
-    <button onclick="switchTab('sync', this)">Kindle &amp; Sync</button>
+    <div class="nav-inner">
+      <button class="active" onclick="switchTab('dashboard', this)">Activity &amp; Sync</button>
+      <button onclick="switchTab('goals', this)">Goals &amp; Vision</button>
+      <button onclick="switchTab('settings', this)">Settings</button>
+    </div>
   </nav>
 
   <script>
     const IS_DEFAULT_KEY = {{ 'true' if is_default_key else 'false' }};
     const HAS_KINDLE_TOKEN = {{ 'true' if has_kindle_token else 'false' }};
     let appData = null;
+    let showIvEdit = false;
 
     function getApiKey() {
       let k = localStorage.getItem("kindle_api_key");
@@ -639,6 +576,7 @@
     function changeApiKey() {
       localStorage.removeItem("kindle_api_key");
       document.getElementById("appBody").style.display = "none";
+      document.getElementById("btnSyncAll").style.display = "none";
       document.getElementById("authCard").style.display = "block";
     }
 
@@ -646,7 +584,8 @@
       const t = document.getElementById("toast");
       t.textContent = msg || "Saved";
       t.style.display = "block";
-      setTimeout(() => { t.style.display = "none"; }, 1800);
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { t.style.display = "none"; }, 2200);
     }
 
     async function apiFetch(url, options = {}) {
@@ -658,6 +597,7 @@
       if (res.status === 401) {
         document.getElementById("authCard").style.display = "block";
         document.getElementById("appBody").style.display = "none";
+        document.getElementById("btnSyncAll").style.display = "none";
         throw new Error("Unauthorized");
       }
       const data = await res.json().catch(() => ({}));
@@ -670,125 +610,141 @@
     }
 
     function numVal(id) {
-      const raw = (document.getElementById(id).value || "").trim();
+      const el = document.getElementById(id);
+      if (!el) return null;
+      const raw = (el.value || "").trim();
       if (!raw) return null;
       const n = Number(raw);
       return Number.isFinite(n) ? n : null;
     }
 
     function switchTab(name, btn) {
-      document.querySelectorAll(".tab-pane").forEach(el => el.classList.remove("active"));
-      document.querySelectorAll("nav.bottom-nav button").forEach(el => el.classList.remove("active"));
+      document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll("nav.bottom-nav button").forEach(b => b.classList.remove("active"));
       document.getElementById("tab-" + name).classList.add("active");
       btn.classList.add("active");
-      if (name === "sync") refreshPreview();
+    }
+
+    function toggleIvSetup() {
+      showIvEdit = !showIvEdit;
+      document.getElementById("ivSetupBox").style.display = showIvEdit ? "block" : "none";
+    }
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[m]));
     }
 
     async function loadState() {
-      try {
-        const res = await apiFetch("/api/state");
-        appData = res;
-        document.getElementById("authCard").style.display = "none";
-        document.getElementById("appBody").style.display = "block";
-        renderUI();
-      } catch (e) {
-        if (e.message !== "Unauthorized") console.error(e);
+      if (!getApiKey()) {
+        document.getElementById("authCard").style.display = "block";
+        document.getElementById("appBody").style.display = "none";
+        document.getElementById("btnSyncAll").style.display = "none";
+        return;
       }
+      try {
+        appData = await apiFetch("/api/state");
+      } catch (e) {
+        return;
+      }
+      document.getElementById("authCard").style.display = "none";
+      document.getElementById("appBody").style.display = "block";
+      document.getElementById("btnSyncAll").style.display = "inline-block";
+      renderAll();
     }
 
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, s => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      }[s]));
+    function refreshPreview() {
+      const k = HAS_KINDLE_TOKEN ? "&key=" + encodeURIComponent(getApiKey()) : "";
+      document.getElementById("previewImg").src = "/board.png?preset=basic&landscape=1&density=glance&t=" + Date.now() + k;
     }
 
-    function renderUI() {
-      const { state, metrics } = appData;
-      document.getElementById("syncStatus").textContent = "Synced " + metrics.sync_display;
-      document.getElementById("todayDateLbl").textContent = metrics.date_display;
+    function renderAll() {
+      if (!appData) return;
+      const m = appData.metrics;
+      const state = appData.state;
+      const iv = state.intervals || {};
+      const tempTxt = (m.weather_temp_c !== null && m.weather_temp_c !== undefined) ? (" • " + m.weather_temp_c + "°C") : "";
 
-      // Snapshot
-      document.getElementById("snapStepsToday").textContent = metrics.steps_today.toLocaleString();
-      document.getElementById("snapTodayDist").textContent = "Walk " + metrics.walk_today_km.toFixed(1) + " • Run " + metrics.run_today_km.toFixed(1) + " • Cycle " + metrics.cycle_today_km.toFixed(1) + " km";
-      document.getElementById("snapWeekDist").textContent = metrics.walk_week_km.toFixed(1) + " / " + metrics.run_week_km.toFixed(1) + " km";
-      document.getElementById("snapMonthDist").textContent = "Month: " + metrics.walk_month_km.toFixed(1) + "w / " + metrics.run_month_km.toFixed(1) + "r km";
-      document.getElementById("snapCycle").textContent = metrics.cycle_week_km.toFixed(1) + " / " + metrics.cycle_month_km.toFixed(1) + " km";
-      document.getElementById("snapWorkouts").textContent = "Workouts: " + metrics.workouts_week + " wk / " + metrics.workouts_month + " mo";
-      const t = (metrics.intel || {}).temp_c;
-      document.getElementById("snapTemp").textContent = (t !== null && t !== undefined) ? (t + "°C " + (metrics.intel.weather_desc || "")) : "--°C";
-      document.getElementById("snapCity").textContent = state.profile.weather_city || "Bimbisar Nagar, Mumbai";
+      document.getElementById("syncStatus").textContent = "Synced " + m.sync_display + tempTxt;
+      document.getElementById("todayDateLbl").textContent = m.date_display;
 
-      // Priorities
-      const pList = document.getElementById("prioritiesList");
-      pList.innerHTML = metrics.priorities.map(p => `
-        <div class="item-row">
-          <button class="check-btn" onclick="togglePriority('${p.id}')">
-            <span class="box ${p.done ? 'done' : ''}">${p.done ? '✓' : ''}</span>
-            <span class="${p.done ? 'done-text' : ''}">${escapeHtml(p.text)}</span>
-          </button>
-          <button class="danger" onclick="deletePriority('${p.id}')">Del</button>
-        </div>
-      `).join("") || '<p style="color:var(--muted); font-size:13px;">No priorities yet.</p>';
+      // Notice if laptop URL layout differs from Kindle glance view
+      document.getElementById("densityNotice").style.display = (state.profile.density !== "glance") ? "flex" : "none";
 
-      // Habits
-      const hList = document.getElementById("habitsList");
-      hList.innerHTML = metrics.habits.map(h => `
-        <div class="item-row">
-          <button class="check-btn" onclick="toggleHabit('${h.id}')">
-            <span class="box ${h.done_today ? 'done' : ''}">${h.done_today ? '✓' : ''}</span>
-            <span>${escapeHtml(h.name)}</span>
-          </button>
-          <span class="streak">${h.streak}d</span>
-          <button class="danger" onclick="deleteHabit('${h.id}')">Del</button>
-        </div>
-      `).join("") || '<p style="color:var(--muted); font-size:13px;">No habits yet.</p>';
+      // Intervals.icu status strip
+      const badge = document.getElementById("ivBadge");
+      if (iv.connected) {
+        badge.textContent = "Connected";
+        badge.className = "pill ok";
+        document.getElementById("ivConnectedBar").style.display = "block";
+        document.getElementById("ivSetupBox").style.display = showIvEdit ? "block" : "none";
+        document.getElementById("btnIvDiscQuick").style.display = "inline-block";
+        document.getElementById("ivLastSyncTop").textContent = iv.last_sync_at
+          ? ("Last pull: " + iv.last_sync_at.replace("T", " ") + " UTC · auto every 2h on Kindle wake")
+          : "Connected · auto-pulls on Kindle wake or Sync Now";
+      } else {
+        badge.textContent = "Not Connected";
+        badge.className = "pill warn";
+        document.getElementById("ivConnectedBar").style.display = "none";
+        document.getElementById("ivSetupBox").style.display = "block";
+        document.getElementById("btnIvDiscQuick").style.display = "none";
+      }
 
-      // Health inputs
-      document.getElementById("inStepsToday").value = metrics.steps_today;
-      document.getElementById("inWorkoutsToday").value = metrics.workouts_today;
-      document.getElementById("inWalkToday").value = metrics.walk_today_km;
-      document.getElementById("inRunToday").value = metrics.run_today_km;
-      document.getElementById("inCycleToday").value = metrics.cycle_today_km;
-      document.getElementById("inStepsWeek").value = metrics.steps_week;
-      document.getElementById("inStepsMonth").value = metrics.steps_month;
-      document.getElementById("inWalkWeek").value = metrics.walk_week_km;
-      document.getElementById("inWalkMonth").value = metrics.walk_month_km;
-      document.getElementById("inRunWeek").value = metrics.run_week_km;
-      document.getElementById("inRunMonth").value = metrics.run_month_km;
-      document.getElementById("inCycleWeek").value = metrics.cycle_week_km;
-      document.getElementById("inCycleMonth").value = metrics.cycle_month_km;
-      document.getElementById("inWorkoutsWeek").value = metrics.workouts_week;
-      document.getElementById("inWorkoutsMonth").value = metrics.workouts_month;
+      const ivErr = document.getElementById("ivErrorMsg");
+      if (iv.last_error) {
+        ivErr.textContent = "Sync error: " + iv.last_error;
+        ivErr.style.display = "block";
+      } else {
+        ivErr.style.display = "none";
+      }
 
-      document.getElementById("tStepsDaily").value = state.health.step_goal_daily;
-      document.getElementById("tRunWeekly").value = state.health.run_goal_weekly_km;
-      document.getElementById("tRunMonthly").value = state.health.run_goal_monthly_km;
-      document.getElementById("tWorkoutsWeekly").value = state.health.workout_goal_weekly;
+      // Today + Week + Month inputs
+      document.getElementById("inStepsToday").value = m.steps_today;
+      document.getElementById("inWalkToday").value = m.walk_today_km;
+      document.getElementById("inRunToday").value = m.run_today_km;
+      document.getElementById("inCycleToday").value = m.cycle_today_km;
+      document.getElementById("inWorkoutsToday").value = m.workouts_today;
+
+      document.getElementById("inStepsWeek").value = m.steps_week;
+      document.getElementById("inStepsMonth").value = m.steps_month;
+      document.getElementById("inWalkWeek").value = m.walk_week_km;
+      document.getElementById("inWalkMonth").value = m.walk_month_km;
+      document.getElementById("inRunWeek").value = m.run_week_km;
+      document.getElementById("inRunMonth").value = m.run_month_km;
+      document.getElementById("inCycleWeek").value = m.cycle_week_km;
+      document.getElementById("inCycleMonth").value = m.cycle_month_km;
+      document.getElementById("inWorkoutsWeek").value = m.workouts_week;
+      document.getElementById("inWorkoutsMonth").value = m.workouts_month;
+
+      // Targets
+      document.getElementById("tStepsDaily").value = m.step_goal_daily;
+      document.getElementById("tRunWeekly").value = m.run_goal_weekly_km;
+      document.getElementById("tRunMonthly").value = m.run_goal_monthly_km;
+      document.getElementById("tWorkoutsWeekly").value = m.workout_goal_weekly;
 
       // Goals
-      const gList = document.getElementById("goalsList");
-      gList.innerHTML = metrics.goals.map(g => `
-        <div class="item-row" style="flex-direction:column; align-items:stretch;">
+      document.getElementById("goalsList").innerHTML = (m.goals || []).map(g => `
+        <div class="item-box">
           <div class="row" style="justify-content:space-between;">
             <strong>${escapeHtml(g.title)} <span style="color:var(--accent); font-size:12px;">(${g.pct}%)</span></strong>
-            <button class="danger" onclick="deleteGoal('${g.id}')">Del</button>
+            <button class="danger small" onclick="deleteGoal('${g.id}')">Del</button>
           </div>
-          <div class="row" style="margin-top:6px;">
-            <span style="font-size:12px; color:var(--muted); flex:1;">
+          <div class="bar-bg"><div class="bar-fill" style="width:${g.pct}%;"></div></div>
+          <div class="row" style="margin-top:8px;">
+            <span class="muted-note" style="flex:1;">
               ${g.auto_source ? 'Auto (' + g.auto_source + ')' : 'Manual'}: ${g.current} / ${g.target} ${escapeHtml(g.unit)}
             </span>
             ${!g.auto_source ? `<input type="number" id="gval-${g.id}" value="${g.current}" style="width:90px; padding:6px 8px;">
             <button class="small" onclick="updateGoalVal('${g.id}')">Set</button>` : ''}
           </div>
         </div>
-      `).join("");
+      `).join("") || '<p class="muted-note">No goals yet.</p>';
 
       // Vision
       const pillars = state.vision.pillars || [];
       document.getElementById("visionPillars").innerHTML = [0, 1, 2].map(i => {
         const pil = pillars[i] || { id: "v" + (i + 1), category: ["BODY", "CRAFT", "MIND"][i], statement: "" };
         return `
-          <div class="grid2" style="grid-template-columns: 100px 1fr;">
+          <div class="grid2" style="grid-template-columns: 95px 1fr;">
             <input type="text" id="vCat-${i}" value="${escapeHtml(pil.category)}" placeholder="TAG">
             <input type="text" id="vStmt-${i}" value="${escapeHtml(pil.statement)}" placeholder="Vision statement...">
           </div>
@@ -797,80 +753,71 @@
       document.getElementById("vQuoteText").value = (state.vision.quote || {}).text || "";
       document.getElementById("vQuoteAuthor").value = (state.vision.quote || {}).author || "";
 
-      // Profile
+      // Settings
+      document.getElementById("pCity").value = state.profile.weather_city || "Bimbisar Nagar, Mumbai";
+      document.getElementById("pCycleMins").value = state.profile.kindle_cycle_minutes || 120;
+      document.getElementById("pDensity").value = state.profile.density || "glance";
+      document.getElementById("pLandscape").value = state.profile.landscape ? "1" : "0";
+      document.getElementById("pPreset").value = state.profile.kindle_preset || "basic";
+      document.getElementById("pTz").value = state.profile.timezone_offset_minutes ?? 330;
       document.getElementById("pTitle").value = state.profile.title || "";
       document.getElementById("pTheme").value = state.profile.theme_line || "";
-      document.getElementById("pPreset").value = state.profile.kindle_preset || "basic";
-      document.getElementById("pLandscape").value = state.profile.landscape ? "1" : "0";
-      document.getElementById("pDensity").value = state.profile.density || "glance";
-      document.getElementById("pRefresh").value = state.profile.refresh_seconds || 600;
-      document.getElementById("pTz").value = state.profile.timezone_offset_minutes ?? 330;
-      document.getElementById("pCity").value = state.profile.weather_city || "Bengaluru, IN";
-      document.getElementById("pIntelMins").value = state.profile.intel_refresh_minutes || 150;
-      document.getElementById("pNewsRss").value = state.profile.news_rss_url || "";
 
-      // Sync & endpoints
+      // Links & Shortcut snippet
       const origin = window.location.origin;
-      const iv = state.intervals || {};
-      document.getElementById("ivBadge").textContent = iv.connected ? "Connected" : "Not Connected";
-      document.getElementById("btnIvSync").style.display = iv.connected ? "inline-block" : "none";
-      document.getElementById("btnIvDisc").style.display = iv.connected ? "inline-block" : "none";
-      document.getElementById("ivLastSync").textContent = iv.last_sync_at
-        ? ("Last Intervals.icu sync: " + iv.last_sync_at.replace("T", " ") + " · auto-refreshes every ~50 min on Kindle wake")
-        : "Auto-refreshes every ~50 min when Kindle wakes up";
-      const ivErr = document.getElementById("ivErrorMsg");
-      if (iv.last_error) {
-        ivErr.textContent = "Last sync error: " + iv.last_error;
-        ivErr.style.display = "block";
-      } else {
-        ivErr.style.display = "none";
-      }
-      document.getElementById("syncEndpointUrl").textContent = origin + "/api/health";
-      const kLink = HAS_KINDLE_TOKEN ? "/?token=YOUR_KINDLE_TOKEN" : "/";
+      const kLink = HAS_KINDLE_TOKEN ? "/?token=YOUR_KINDLE_TOKEN&density=glance&landscape=1" : "/?density=glance&landscape=1";
       document.getElementById("openKindleLink").href = kLink;
       document.getElementById("kindleUrlDisplay").textContent = origin + kLink;
+      document.getElementById("syncEndpointUrl").textContent = origin + "/api/health";
       document.getElementById("shortcutJson").textContent = JSON.stringify({
         steps_today: 5200,
-        source: "iPhone Zepp + Apple Health"
+        source: "iPhone Shortcut"
       }, null, 2);
+
+      refreshPreview();
     }
 
-    function refreshPreview() {
-      const k = HAS_KINDLE_TOKEN ? "&key=" + encodeURIComponent(getApiKey()) : "";
-      document.getElementById("previewImg").src = "/board.png?t=" + Date.now() + k;
+    async function syncAllNow() {
+      const btn = document.getElementById("btnSyncAll");
+      btn.disabled = true;
+      btn.textContent = "Syncing...";
+      try {
+        const res = await apiFetch("/api/sync-all", { method: "POST", body: "{}" });
+        const parts = [];
+        if (res.intervals_connected) parts.push(res.intervals_message);
+        if (res.temp_c !== null && res.temp_c !== undefined) parts.push(res.temp_c + "°C");
+        showToast(parts.join(" • ") || "Synced!");
+        await loadState();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Sync Now";
+      }
     }
 
-    async function addPriority() {
-      const inp = document.getElementById("newPriority");
-      if (!inp.value.trim()) return;
-      await apiFetch("/api/priorities", { method: "POST", body: JSON.stringify({ action: "add", text: inp.value }) });
-      inp.value = "";
-      showToast("Priority added");
-      loadState();
-    }
-    async function togglePriority(id) {
-      await apiFetch("/api/priorities", { method: "POST", body: JSON.stringify({ action: "toggle", id }) });
-      loadState();
-    }
-    async function deletePriority(id) {
-      await apiFetch("/api/priorities", { method: "POST", body: JSON.stringify({ action: "delete", id }) });
+    async function saveIntervalsKey(inputId) {
+      const k = document.getElementById(inputId).value.trim();
+      if (!k) { showToast("Paste your Intervals.icu API Key"); return; }
+      const res = await apiFetch("/api/intervals/config", {
+        method: "POST",
+        body: JSON.stringify({ api_key: k })
+      });
+      document.getElementById(inputId).value = "";
+      showIvEdit = false;
+      showToast(res.message || "Intervals.icu saved!");
       loadState();
     }
 
-    async function addHabit() {
-      const inp = document.getElementById("newHabit");
-      if (!inp.value.trim()) return;
-      await apiFetch("/api/habits", { method: "POST", body: JSON.stringify({ action: "add", name: inp.value }) });
-      inp.value = "";
-      showToast("Habit added");
+    async function syncIntervalsNow() {
+      const res = await apiFetch("/api/intervals/sync", { method: "POST", body: "{}" });
+      showToast(res.message || "Synced!");
       loadState();
     }
-    async function toggleHabit(id) {
-      await apiFetch("/api/habits", { method: "POST", body: JSON.stringify({ action: "toggle", id }) });
-      loadState();
-    }
-    async function deleteHabit(id) {
-      await apiFetch("/api/habits", { method: "POST", body: JSON.stringify({ action: "delete", id }) });
+
+    async function disconnectIntervals() {
+      if (!confirm("Disconnect Intervals.icu auto-sync?")) return;
+      await apiFetch("/api/intervals/config", { method: "POST", body: JSON.stringify({ api_key: "" }) });
+      showIvEdit = false;
+      showToast("Intervals.icu disconnected");
       loadState();
     }
 
@@ -893,60 +840,17 @@
           cycle_month_km: numVal("inCycleMonth"),
           workouts_week: numVal("inWorkoutsWeek"),
           workouts_month: numVal("inWorkoutsMonth"),
-          source: "iPhone Manager Manual Sync"
+          source: "Kindle Manager Manual Sync"
         })
       });
-      showToast("Health synced!");
-      loadState();
-    }
-
-    async function saveIntelSettings() {
-      await apiFetch("/api/profile", {
-        method: "POST",
-        body: JSON.stringify({
-          weather_city: document.getElementById("pCity").value,
-          news_rss_url: document.getElementById("pNewsRss").value,
-          intel_refresh_minutes: numVal("pIntelMins")
-        })
-      });
-      showToast("Weather & news updated!");
-      loadState();
-    }
-
-    async function forceRefreshIntel() {
-      await apiFetch("/api/intel/refresh", { method: "POST", body: "{}" });
-      showToast("Fetched latest weather & news!");
+      showToast("Saved & Kindle updated!");
       loadState();
     }
 
     async function clearSampleHealth() {
-      if (!confirm("Clear all old/sample health numbers to 0?")) return;
+      if (!confirm("Reset all Today, Week & Month activity numbers to 0?")) return;
       await apiFetch("/api/health/clear", { method: "POST", body: "{}" });
-      showToast("Health data reset to 0!");
-      loadState();
-    }
-
-    async function saveIntervalsKey() {
-      const k = document.getElementById("ivApiKey").value.trim();
-      if (!k) { showToast("Paste your Intervals.icu API Key"); return; }
-      const res = await apiFetch("/api/intervals/config", {
-        method: "POST",
-        body: JSON.stringify({ api_key: k })
-      });
-      document.getElementById("ivApiKey").value = "";
-      showToast(res.message || "Intervals.icu saved!");
-      loadState();
-    }
-
-    async function syncIntervalsNow() {
-      const res = await apiFetch("/api/intervals/sync", { method: "POST", body: "{}" });
-      showToast(res.message || "Synced!");
-      loadState();
-    }
-
-    async function disconnectIntervals() {
-      await apiFetch("/api/intervals/config", { method: "POST", body: JSON.stringify({ api_key: "" }) });
-      showToast("Intervals.icu disconnected");
+      showToast("All health stats reset to 0!");
       loadState();
     }
 
@@ -1012,11 +916,20 @@
           }
         })
       });
-      showToast("Vision board saved!");
+      showToast("Vision saved!");
       loadState();
     }
 
-    async function saveProfile() {
+    async function switchToGlanceable() {
+      await apiFetch("/api/profile", {
+        method: "POST",
+        body: JSON.stringify({ density: "glance", landscape: true, kindle_preset: "basic" })
+      });
+      showToast("Switched to Glanceable 4-Block view!");
+      loadState();
+    }
+
+    async function saveDisplayAndWeather() {
       await apiFetch("/api/profile", {
         method: "POST",
         body: JSON.stringify({
@@ -1025,11 +938,13 @@
           kindle_preset: document.getElementById("pPreset").value,
           landscape: document.getElementById("pLandscape").value === "1",
           density: document.getElementById("pDensity").value,
-          refresh_seconds: numVal("pRefresh"),
+          weather_city: document.getElementById("pCity").value,
+          kindle_cycle_minutes: numVal("pCycleMins"),
           timezone_offset_minutes: numVal("pTz")
         })
       });
-      showToast("Display settings saved!");
+      await apiFetch("/api/intel/refresh", { method: "POST", body: "{}" });
+      showToast("Display & weather updated!");
       loadState();
     }
 

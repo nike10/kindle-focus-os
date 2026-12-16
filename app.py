@@ -185,9 +185,11 @@ def manage_page():
 @require_api_key
 def api_get_state():
     state = storage.load_state()
+    prev_iv_err = (state.get("intervals") or {}).get("last_error")
     _, intel_updated = refresh_intel_if_needed(state)
     iv_updated, _ = sync_intervals_if_needed(state)
-    if intel_updated or iv_updated:
+    iv_err_changed = (state.get("intervals") or {}).get("last_error") != prev_iv_err
+    if intel_updated or iv_updated or iv_err_changed:
         storage.save_state(state)
     metrics = compute_metrics(state)
     metrics_json = {k: v for k, v in metrics.items() if k != "now"}
@@ -234,6 +236,29 @@ def api_intervals_sync():
     ok, msg = sync_intervals_if_needed(state, force=True)
     storage.save_state(state)
     return jsonify({"ok": ok, "message": msg})
+
+
+@app.post("/api/sync-all")
+@require_api_key
+def api_sync_all():
+    state = storage.load_state()
+    iv_key = str((state.get("intervals") or {}).get("api_key", "")).strip()
+    iv_ok, iv_msg = sync_intervals_if_needed(state, force=True) if iv_key else (False, "Intervals.icu not connected")
+    intel, intel_updated = refresh_intel_if_needed(state, force=True)
+    storage.save_state(state)
+    metrics = compute_metrics(state)
+    metrics_json = {k: v for k, v in metrics.items() if k != "now"}
+    return jsonify(
+        {
+            "ok": True,
+            "intervals_connected": bool(iv_key),
+            "intervals_ok": iv_ok,
+            "intervals_message": iv_msg,
+            "intel_updated": intel_updated,
+            "temp_c": intel.get("temp_c"),
+            "metrics": metrics_json,
+        }
+    )
 
 
 @app.post("/api/strava/config")
@@ -690,6 +715,8 @@ def api_save_profile():
             intel_changed = True
     if (v := _num(data.get("intel_refresh_minutes"))) is not None:
         profile["intel_refresh_minutes"] = max(15, min(1440, int(v)))
+    if (v := _num(data.get("kindle_cycle_minutes"))) is not None:
+        profile["kindle_cycle_minutes"] = max(15, min(1440, int(v)))
 
     if intel_changed:
         refresh_intel_if_needed(state, force=True)
