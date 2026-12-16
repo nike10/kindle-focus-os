@@ -43,11 +43,27 @@ restore_kindle_ui() {
     xrefresh >/dev/null 2>&1 || true
 }
 
+get_battery_pct() {
+    b=$(gasgauge-info -s 2>/dev/null | tr -cd '0-9')
+    [ -z "$b" ] && b=$(cat /sys/class/power_supply/*/capacity 2>/dev/null | head -n 1 | tr -cd '0-9')
+    [ -z "$b" ] && b=$(lipc-get-prop com.lab126.powerd battLevel 2>/dev/null | tr -cd '0-9')
+    echo "$b"
+}
+
 fetch_and_draw() {
+    BAT=$(get_battery_pct)
+    FETCH_URL="$BOARD_URL"
+    if [ -n "$BAT" ]; then
+        case "$BOARD_URL" in
+            *\?*) FETCH_URL="${BOARD_URL}&bat=${BAT}" ;;
+            *)    FETCH_URL="${BOARD_URL}?bat=${BAT}" ;;
+        esac
+    fi
+
     # Fast path if Wi-Fi is already up
-    if curl -fsSLk --connect-timeout 5 --max-time 20 "$BOARD_URL" -o "$TMP_IMG"; then
+    if curl -fsSLk --connect-timeout 5 --max-time 20 "$FETCH_URL" -o "$TMP_IMG"; then
         "$FBINK" -c -f -g "file=$TMP_IMG" >/dev/null 2>&1
-        echo "[$(date)] Screen updated (fast path)."
+        echo "[$(date)] Screen updated (fast path, bat=${BAT:-?}%, url ok)."
         return 0
     fi
 
@@ -61,16 +77,16 @@ fetch_and_draw() {
         sleep 3
         state=$(lipc-get-prop com.lab126.wifid cmState 2>/dev/null)
         if [ "$state" = "CONNECTED" ] && ifconfig wlan0 2>/dev/null | grep -q "inet addr:"; then
-            if curl -fsSLk --connect-timeout 5 --max-time 20 "$BOARD_URL" -o "$TMP_IMG"; then
+            if curl -fsSLk --connect-timeout 5 --max-time 20 "$FETCH_URL" -o "$TMP_IMG"; then
                 "$FBINK" -c -f -g "file=$TMP_IMG" >/dev/null 2>&1
-                echo "[$(date)] Screen updated (attempt $((attempt + 1)))."
+                echo "[$(date)] Screen updated (attempt $((attempt + 1)), bat=${BAT:-?}%)."
                 return 0
             fi
         fi
         attempt=$((attempt + 1))
     done
 
-    echo "[$(date)] curl failed after retries for $BOARD_URL"
+    echo "[$(date)] curl failed after retries for $FETCH_URL"
     "$FBINK" -c -m -y 2 "Sync failed - press Power to exit" >/dev/null 2>&1
     return 1
 }

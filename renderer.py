@@ -790,12 +790,41 @@ def _render_glance_landscape(
         cl_w = text_width(draw, city_trim, f_city)
         draw.text((tx_r - cl_w, r_bot_y + int(88 * s)), city_trim, font=f_city, fill=BORDER_LIGHT)
 
-    # Subtle bottom divider + synced source
-    foot_y = r_bot_y + r_bot_h - int(32 * s)
+    # Subtle bottom divider + synced source (left) + Kindle Battery reminder (right)
+    foot_y = r_bot_y + r_bot_h - int(31 * s)
     draw.line([(bx, foot_y - int(8 * s)), (tx_r, foot_y - int(8 * s))], fill=GRAY_DARK, width=1)
-    sync_src = f"LAST HEALTH SYNC: {metrics['sync_display']}"
-    f_tiny = _fit_font(draw, sync_src, inner_bw, 13 * s, 10 * s, "bold")
-    draw.text((bx, foot_y), truncate_text(draw, sync_src, f_tiny, inner_bw), font=f_tiny, fill=BORDER_LIGHT)
+
+    bat = metrics.get("kindle_battery") or {}
+    bat_pct = bat.get("pct")
+    bat_lbl = str(bat.get("label") or "BAT --")
+
+    sync_src = f"SYNC: {metrics['sync_display']}"
+    f_tiny = _fit_font(draw, sync_src, int(inner_bw * 0.56), 12 * s, 9 * s, "bold")
+    draw.text((bx, foot_y), truncate_text(draw, sync_src, f_tiny, int(inner_bw * 0.56)), font=f_tiny, fill=BORDER_LIGHT)
+
+    # Battery icon + remaining days on right of footer
+    f_bat = _fit_font(draw, bat_lbl, int(inner_bw * 0.34), 13 * s, 10 * s, "bold")
+    bw_txt = text_width(draw, bat_lbl, f_bat)
+    icon_w, icon_h = int(18 * s), int(10 * s)
+    tip_w = max(2, int(2 * s))
+    total_bat_w = icon_w + tip_w + int(6 * s) + bw_txt
+    b_icon_x = tx_r - total_bat_w
+    b_icon_y = foot_y + int(2 * s)
+    if bat_pct is not None and bat_pct <= 15:
+        draw.rounded_rectangle(
+            (b_icon_x - int(6 * s), foot_y - int(2 * s), tx_r + int(4 * s), foot_y + int(16 * s)),
+            radius=int(4 * s),
+            fill=WHITE,
+        )
+        fg_bat = BLACK
+    else:
+        fg_bat = WHITE
+    draw.rounded_rectangle((b_icon_x, b_icon_y, b_icon_x + icon_w, b_icon_y + icon_h), radius=max(1, int(2 * s)), outline=fg_bat, width=max(1, int(1.5 * s)))
+    draw.rectangle((b_icon_x + icon_w, b_icon_y + int(3 * s), b_icon_x + icon_w + tip_w, b_icon_y + icon_h - int(3 * s)), fill=fg_bat)
+    if bat_pct is not None and bat_pct > 0:
+        fill_inner = max(2, int(round((icon_w - int(4 * s)) * (bat_pct / 100.0))))
+        draw.rectangle((b_icon_x + int(2 * s), b_icon_y + int(2 * s), b_icon_x + int(2 * s) + fill_inner, b_icon_y + icon_h - int(2 * s)), fill=fg_bat)
+    draw.text((b_icon_x + icon_w + tip_w + int(6 * s), foot_y - int(1 * s)), bat_lbl, font=f_bat, fill=fg_bat)
 
 
 def _render_glance_portrait(

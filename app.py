@@ -234,6 +234,23 @@ def kindle_view():
     )
 
 
+def _record_kindle_battery(state: dict[str, Any], pct: int) -> bool:
+    pct = max(0, min(100, int(pct)))
+    now_ts = int(time.time())
+    health = state.setdefault("health", {})
+    bat = health.setdefault("kindle_battery", {"pct": pct, "samples": []})
+    samples = bat.setdefault("samples", [])
+    # Reset drain baseline if device was charged by >= 5%
+    if samples and pct >= int(samples[-1].get("pct", pct)) + 5:
+        samples = []
+    if not samples or (now_ts - int(samples[-1].get("ts", 0))) >= 1200 or pct != int(samples[-1].get("pct", pct)):
+        samples.append({"ts": now_ts, "pct": pct})
+    bat["pct"] = pct
+    bat["updated_ts"] = now_ts
+    bat["samples"] = samples[-48:]
+    return True
+
+
 @app.get("/board.png")
 def board_png():
     if not _check_kindle_token():
@@ -244,7 +261,10 @@ def board_png():
     iv_updated, _ = sync_intervals_if_needed(state)
     strava_updated, _ = sync_strava_if_needed(state)
     iv_err_changed = (state.get("intervals") or {}).get("last_error") != prev_iv_err
-    if intel_updated or iv_updated or strava_updated or iv_err_changed:
+    bat_updated = False
+    if (bat_v := _num(request.args.get("bat"))) is not None and 0 <= bat_v <= 100:
+        bat_updated = _record_kindle_battery(state, int(bat_v))
+    if intel_updated or iv_updated or strava_updated or iv_err_changed or bat_updated:
         storage.save_state(state)
     metrics = compute_metrics(state)
     profile = state.get("profile", {})

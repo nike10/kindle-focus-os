@@ -461,8 +461,29 @@ def compute_metrics(state: dict[str, Any]) -> dict[str, Any]:
     cycle_mins = int(state.get("profile", {}).get("kindle_cycle_minutes", 120) or 120)
     next_dt = now + timedelta(minutes=cycle_mins)
 
+    bat_raw = health.get("kindle_battery") or {}
+    bat_pct = bat_raw.get("pct")
+    bat_days = None
+    bat_label = "BAT --"
+    if bat_pct is not None:
+        pct_i = max(0, min(100, int(bat_pct)))
+        samples = bat_raw.get("samples") or []
+        rate_per_day = 10.0  # Conservative default (~10 days per 100% on 30-min wakes)
+        if len(samples) >= 2:
+            s0, s1 = samples[0], samples[-1]
+            hrs = max(0.0, (float(s1.get("ts", 0)) - float(s0.get("ts", 0))) / 3600.0)
+            drop = int(s0.get("pct", pct_i)) - int(s1.get("pct", pct_i))
+            if hrs >= 4.0 and drop >= 2:
+                rate_per_day = max(1.5, min(60.0, (drop / hrs) * 24.0))
+        bat_days = round(max(0.2, pct_i / rate_per_day), 1)
+        days_txt = f"~{int(round(bat_days))}d" if bat_days >= 2.0 else f"~{bat_days:.1f}d"
+        bat_label = f"{pct_i}% ({days_txt})" if pct_i > 15 else f"{pct_i}% CHARGE!"
+    else:
+        pct_i = None
+
     return {
         "now": now,
+        "kindle_battery": {"pct": pct_i, "days_left": bat_days, "label": bat_label},
         "today_str": today.isoformat(),
         "date_display": now.strftime("%a, %b %d, %Y").upper(),
         "date_short": now.strftime("%a, %b %d").upper(),
