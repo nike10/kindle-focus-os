@@ -371,6 +371,7 @@
           </div>
           <div class="row" style="margin-top:12px;">
             <button onclick="pushHealthUpdate()" style="flex:1;">Save &amp; Update Kindle</button>
+            <button class="danger" onclick="clearSampleHealth()">Reset to 0</button>
           </div>
         </div>
 
@@ -889,6 +890,13 @@
     async function forceRefreshIntel() {
       await apiFetch("/api/intel/refresh", { method: "POST", body: "{}" });
       showToast("Fetched latest weather & news!");
+      loadState();
+    }
+
+    async function clearSampleHealth() {
+      if (!confirm("Clear all old/sample health numbers to 0?")) return;
+      await apiFetch("/api/health/clear", { method: "POST", body: "{}" });
+      showToast("Health data reset to 0!");
       loadState();
     }
 

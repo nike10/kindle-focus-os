@@ -309,6 +309,33 @@ def api_sync_health():
     return jsonify({"ok": True, "metrics": metrics_json})
 
 
+@app.post("/api/health/clear")
+@require_api_key
+def api_clear_health_logs():
+    state = storage.load_state()
+    health = state["health"]
+    health["daily_logs"] = {}
+    for k in (
+        "weekly_steps_override",
+        "monthly_steps_override",
+        "weekly_walk_override",
+        "monthly_walk_override",
+        "weekly_distance_override",
+        "monthly_distance_override",
+        "weekly_run_override",
+        "monthly_run_override",
+        "weekly_cycle_override",
+        "monthly_cycle_override",
+        "workouts_week_override",
+        "workouts_month_override",
+    ):
+        health.pop(k, None)
+    health["last_sync_at"] = get_local_now(state).isoformat(timespec="seconds")
+    health["last_sync_source"] = "Cleared Sample Data"
+    storage.save_state(state)
+    return jsonify({"ok": True})
+
+
 @app.post("/api/health/targets")
 @require_api_key
 def api_update_health_targets():
