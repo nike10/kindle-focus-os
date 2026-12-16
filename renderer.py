@@ -599,10 +599,10 @@ def _render_glance_landscape(
 ) -> None:
     """High-contrast 3 main blocks + 1 small Temperature/Date/Time block (800x600)."""
     s = h / 600.0
-    margin = int(14 * s)
+    margin = int(10 * s)
     cw = w - 2 * margin
     ch = h - 2 * margin
-    gap = int(12 * s)
+    gap = int(10 * s)
 
     left_w = int(cw * 0.46)
     right_w = cw - left_w - gap
@@ -618,7 +618,8 @@ def _render_glance_landscape(
     r_bot_h = ch - r_top_h - gap
     r_bot_y = margin + r_top_h + gap
 
-    pad = int(14 * s)
+    pad = int(12 * s)
+    box_w = max(2, int(3 * s))
 
     f_sec = get_font(16 * s, "bold")
     f_badge = get_font(13 * s, "bold")
@@ -626,16 +627,16 @@ def _render_glance_landscape(
     # ==========================================================
     # BLOCK 1 (TOP-LEFT): TODAY'S ACTIVITY
     # ==========================================================
-    draw_rounded_box(draw, (margin, margin, margin + left_w, margin + l_top_h), radius=int(10 * s), fill=WHITE, outline=BLACK, width=max(2, int(2 * s)))
-    lx, ly, lw_in = margin + pad, margin + int(11 * s), left_w - 2 * pad
+    draw_rounded_box(draw, (margin, margin, margin + left_w, margin + l_top_h), radius=int(10 * s), fill=WHITE, outline=BLACK, width=box_w)
+    lx, ly, lw_in = margin + pad, margin + int(10 * s), left_w - 2 * pad
 
     draw.text((lx, ly), "TODAY'S ACTIVITY", font=f_sec, fill=BLACK)
     sync_lbl = f"SYNC {metrics['sync_short']}"
     sw = text_width(draw, sync_lbl, f_badge)
-    draw.text((lx + lw_in - sw, ly + int(2 * s)), sync_lbl, font=f_badge, fill=GRAY_DARK)
+    draw.text((lx + lw_in - sw, ly + int(2 * s)), sync_lbl, font=f_badge, fill=BLACK)
 
-    f_hero = get_font(58 * s, "bold")
-    f_unit = get_font(19 * s, "bold")
+    f_hero = get_font(66 * s, "bold")
+    f_unit = get_font(20 * s, "bold")
     steps_today = metrics["steps_today"]
     step_goal = max(1, metrics["step_goal_daily"])
     step_pct = int(round((steps_today / step_goal) * 100))
@@ -644,16 +645,16 @@ def _render_glance_landscape(
     st_y = ly + int(26 * s)
     draw.text((lx, st_y), st_str, font=f_hero, fill=BLACK)
     stw = text_width(draw, st_str, f_hero)
-    draw.text((lx + stw + int(6 * s), st_y + int(28 * s)), f"steps ({step_pct}%)", font=f_unit, fill=GRAY_DARK)
+    draw.text((lx + stw + int(7 * s), st_y + int(34 * s)), f"steps ({step_pct}%)", font=f_unit, fill=BLACK)
 
-    bar_y = st_y + int(70 * s)
-    draw_progress_bar(draw, lx, bar_y, lw_in, int(17 * s), steps_today / step_goal, radius=int(5 * s))
+    bar_y = st_y + int(78 * s)
+    draw_progress_bar(draw, lx, bar_y, lw_in, int(20 * s), steps_today / step_goal, radius=int(5 * s))
 
-    # Divider + 4 clean today metrics (Walk, Run, Cycle, Workout — no Sleep)
+    # Divider + 4 clean today metrics (Walk, Run, Cycle, Workout)
     div_y1 = margin + l_top_h - int(66 * s)
-    draw.line([(lx, div_y1), (lx + lw_in, div_y1)], fill=BORDER_LIGHT, width=1)
+    draw.line([(lx, div_y1), (lx + lw_in, div_y1)], fill=BLACK, width=1)
 
-    f_lbl_sm = get_font(12 * s, "bold")
+    f_lbl_sm = get_font(13 * s, "bold")
     today_cols = [
         ("WALK", f"{metrics['walk_today_km']:.1f}km"),
         ("RUN", f"{metrics['run_today_km']:.1f}km"),
@@ -661,33 +662,33 @@ def _render_glance_landscape(
         ("WORKOUT", f"{metrics['workouts_today']}"),
     ]
     cw_4 = lw_in // 4
-    stat_y = div_y1 + int(9 * s)
+    stat_y = div_y1 + int(8 * s)
     for idx, (lbl, val) in enumerate(today_cols):
         cx = lx + idx * cw_4
-        draw.text((cx, stat_y), lbl, font=f_lbl_sm, fill=GRAY_MID)
-        f_val_col = _fit_font(draw, val, cw_4 - int(4 * s), 19 * s, 12 * s, "bold")
-        draw.text((cx, stat_y + int(17 * s)), val, font=f_val_col, fill=BLACK)
+        draw.text((cx, stat_y), lbl, font=f_lbl_sm, fill=BLACK)
+        f_val_col = _fit_font(draw, val, cw_4 - int(4 * s), 22 * s, 13 * s, "bold")
+        draw.text((cx, stat_y + int(18 * s)), val, font=f_val_col, fill=BLACK)
 
     # ==========================================================
     # BLOCK 2 (TOP-RIGHT): THIS WEEK / MONTH ACTIVITY (5 ROWS)
     # ==========================================================
-    draw_rounded_box(draw, (rx, margin, rx + right_w, margin + r_top_h), radius=int(10 * s), fill=WHITE, outline=BLACK, width=max(2, int(2 * s)))
-    wx, wy, rw_in = rx + pad, margin + int(11 * s), right_w - 2 * pad
+    draw_rounded_box(draw, (rx, margin, rx + right_w, margin + r_top_h), radius=int(10 * s), fill=WHITE, outline=BLACK, width=box_w)
+    wx, wy, rw_in = rx + pad, margin + int(10 * s), right_w - 2 * pad
 
     draw.text((wx, wy), "WEEK & MONTH ACTIVITY", font=f_sec, fill=BLACK)
 
-    col_wk_x = wx + int(rw_in * 0.38)
-    col_mo_x = wx + int(rw_in * 0.69)
+    col_wk_x = wx + int(rw_in * 0.37)
+    col_mo_x = wx + int(rw_in * 0.68)
     col_wk_w = col_mo_x - col_wk_x - int(8 * s)
     col_mo_w = wx + rw_in - col_mo_x
 
     hdr_y = wy + int(27 * s)
-    draw.text((wx, hdr_y), "METRIC", font=f_lbl_sm, fill=GRAY_MID)
-    draw.text((col_wk_x, hdr_y), "THIS WEEK", font=f_lbl_sm, fill=BLACK)
-    draw.text((col_mo_x, hdr_y), "THIS MONTH", font=f_lbl_sm, fill=BLACK)
-    draw.line([(wx, hdr_y + int(17 * s)), (wx + rw_in, hdr_y + int(17 * s))], fill=BLACK, width=2)
+    draw.text((wx, hdr_y), "METRIC", font=f_lbl_sm, fill=BLACK)
+    draw.text((col_wk_x, hdr_y), "WEEK", font=f_lbl_sm, fill=BLACK)
+    draw.text((col_mo_x, hdr_y), "MONTH", font=f_lbl_sm, fill=BLACK)
+    draw.line([(wx, hdr_y + int(18 * s)), (wx + rw_in, hdr_y + int(18 * s))], fill=BLACK, width=2)
 
-    f_row_lbl = get_font(18 * s, "bold")
+    f_row_lbl = get_font(20 * s, "bold")
     activity_rows = [
         ("Steps", f"{metrics['steps_week']:,}", f"{metrics['steps_month']:,}"),
         ("Walking", f"{metrics['walk_week_km']:.1f} km", f"{metrics['walk_month_km']:.1f} km"),
@@ -695,24 +696,24 @@ def _render_glance_landscape(
         ("Cycling", f"{metrics['cycle_week_km']:.1f} km", f"{metrics['cycle_month_km']:.1f} km"),
         ("Workouts", f"{metrics['workouts_week']}", f"{metrics['workouts_month']}"),
     ]
-    row_top = hdr_y + int(23 * s)
-    row_step = int((margin + r_top_h - row_top - int(8 * s)) / 5)
+    row_top = hdr_y + int(25 * s)
+    row_step = int((margin + r_top_h - row_top - int(6 * s)) / 5)
     for idx, (m_lbl, wk_val, mo_val) in enumerate(activity_rows):
         ry = row_top + idx * row_step
-        draw.text((wx, ry + int(5 * s)), m_lbl, font=f_row_lbl, fill=GRAY_DARK)
-        f_wk = _fit_font(draw, wk_val, col_wk_w, 23 * s, 14 * s, "bold")
-        f_mo = _fit_font(draw, mo_val, col_mo_w, 23 * s, 14 * s, "bold")
+        draw.text((wx, ry + int(4 * s)), m_lbl, font=f_row_lbl, fill=BLACK)
+        f_wk = _fit_font(draw, wk_val, col_wk_w, 25 * s, 15 * s, "bold")
+        f_mo = _fit_font(draw, mo_val, col_mo_w, 25 * s, 15 * s, "bold")
         draw.text((col_wk_x, ry), wk_val, font=f_wk, fill=BLACK)
         draw.text((col_mo_x, ry), mo_val, font=f_mo, fill=BLACK)
         if idx < 4:
             sep_y = ry + row_step - int(6 * s)
-            draw.line([(wx, sep_y), (wx + rw_in, sep_y)], fill=BORDER_LIGHT, width=1)
+            draw.line([(wx, sep_y), (wx + rw_in, sep_y)], fill=GRAY_MID, width=1)
 
     # ==========================================================
     # BLOCK 3 (BOTTOM-LEFT): GOAL & VISION
     # ==========================================================
-    draw_rounded_box(draw, (margin, l_bot_y, margin + left_w, l_bot_y + l_bot_h), radius=int(10 * s), fill=WHITE, outline=BLACK, width=max(2, int(2 * s)))
-    vx, vy = margin + pad, l_bot_y + int(11 * s)
+    draw_rounded_box(draw, (margin, l_bot_y, margin + left_w, l_bot_y + l_bot_h), radius=int(10 * s), fill=WHITE, outline=BLACK, width=box_w)
+    vx, vy = margin + pad, l_bot_y + int(10 * s)
 
     vision = metrics.get("vision", {})
     pillars = vision.get("pillars", [])
@@ -732,25 +733,24 @@ def _render_glance_landscape(
         draw.text((vx, vy_text + li * int(21 * s)), line, font=f_vis, fill=BLACK)
 
     div_y2 = vy_text + int(47 * s)
-    draw.line([(vx, div_y2), (vx + lw_in, div_y2)], fill=BORDER_LIGHT, width=1)
+    draw.line([(vx, div_y2), (vx + lw_in, div_y2)], fill=BLACK, width=1)
 
-    f_gtitle = get_font(15 * s, "bold")
-    gy = div_y2 + int(9 * s)
+    gy = div_y2 + int(8 * s)
     for g in metrics.get("goals", [])[:3]:
         val_lbl = f"{_fmt_num(g['current'])}/{_fmt_num(g['target'])} {g['unit']} ({g['pct']}%)".strip()
-        f_gval_fit = _fit_font(draw, val_lbl, int(lw_in * 0.56), 14 * s, 11 * s, "bold")
+        f_gval_fit = _fit_font(draw, val_lbl, int(lw_in * 0.56), 15 * s, 11 * s, "bold")
         vw = text_width(draw, val_lbl, f_gval_fit)
-        f_gt_fit = _fit_font(draw, str(g["title"]), lw_in - vw - int(10 * s), 15 * s, 12 * s, "bold")
-        gt = truncate_text(draw, str(g["title"]), f_gt_fit, lw_in - vw - int(10 * s))
+        f_gt_fit = _fit_font(draw, str(g["title"]), lw_in - vw - int(8 * s), 16 * s, 12 * s, "bold")
+        gt = truncate_text(draw, str(g["title"]), f_gt_fit, lw_in - vw - int(8 * s))
         draw.text((vx, gy), gt, font=f_gt_fit, fill=BLACK)
-        draw.text((vx + lw_in - vw, gy + int(1 * s)), val_lbl, font=f_gval_fit, fill=GRAY_DARK)
-        draw_progress_bar(draw, vx, gy + int(22 * s), lw_in, int(12 * s), g["pct"] / 100.0, radius=int(4 * s))
-        gy += int(49 * s)
+        draw.text((vx + lw_in - vw, gy + int(1 * s)), val_lbl, font=f_gval_fit, fill=BLACK)
+        draw_progress_bar(draw, vx, gy + int(22 * s), lw_in, int(14 * s), g["pct"] / 100.0, radius=int(4 * s))
+        gy += int(50 * s)
 
     # ==========================================================
     # BLOCK 4 (BOTTOM-RIGHT SMALL BLOCK): TEMPERATURE, DATE & TIME
     # ==========================================================
-    draw_rounded_box(draw, (rx, r_bot_y, rx + right_w, r_bot_y + r_bot_h), radius=int(10 * s), fill=BLACK, outline=BLACK, width=max(2, int(2 * s)))
+    draw_rounded_box(draw, (rx, r_bot_y, rx + right_w, r_bot_y + r_bot_h), radius=int(10 * s), fill=BLACK, outline=BLACK, width=box_w)
 
     intel = metrics.get("intel") or {}
     temp_c = intel.get("temp_c")
@@ -758,68 +758,68 @@ def _render_glance_landscape(
     city_lbl = str(metrics["profile"].get("weather_city") or "").strip()
     temp_str = f"{temp_c}°C" if temp_c is not None else "--°C"
 
-    bx = rx + int(16 * s)
-    tx_r = rx + right_w - int(16 * s)
+    bx = rx + int(14 * s)
+    tx_r = rx + right_w - int(14 * s)
     inner_bw = tx_r - bx
-    left_col_max = int(inner_bw * 0.53)
+    left_col_max = int(inner_bw * 0.54)
     right_col_max = int(inner_bw * 0.42)
 
-    f_date_big = _fit_font(draw, metrics["date_short"], int(inner_bw * 0.58), 27 * s, 18 * s, "bold")
-    f_temp_big = _fit_font(draw, temp_str, int(inner_bw * 0.36), 46 * s, 28 * s, "bold")
+    f_date_big = _fit_font(draw, metrics["date_short"], int(inner_bw * 0.58), 29 * s, 19 * s, "bold")
+    f_temp_big = _fit_font(draw, temp_str, int(inner_bw * 0.37), 50 * s, 30 * s, "bold")
 
-    # Left side of small block: Date + Refresh window
-    by = r_bot_y + int(16 * s)
+    # Left side of small block: Date + Refresh window (pure WHITE for E-Ink pop)
+    by = r_bot_y + int(14 * s)
     draw.text((bx, by), metrics["date_short"], font=f_date_big, fill=WHITE)
-    upd_txt = f"UPDATED {metrics['time_display']}"
-    nxt_txt = f"NEXT REFRESH {metrics.get('next_refresh_display', '')}"
-    f_upd = _fit_font(draw, upd_txt, left_col_max, 15 * s, 11 * s, "bold")
-    f_nxt = _fit_font(draw, nxt_txt, left_col_max, 15 * s, 11 * s, "bold")
-    draw.text((bx, by + int(42 * s)), upd_txt, font=f_upd, fill=BORDER_LIGHT)
-    draw.text((bx, by + int(66 * s)), nxt_txt, font=f_nxt, fill=BORDER_LIGHT)
+    upd_txt = f"UPD {metrics['time_display']}"
+    nxt_txt = f"NEXT {metrics.get('next_refresh_display', '')}"
+    f_upd = _fit_font(draw, upd_txt, left_col_max, 18 * s, 12 * s, "bold")
+    f_nxt = _fit_font(draw, nxt_txt, left_col_max, 18 * s, 12 * s, "bold")
+    draw.text((bx, by + int(42 * s)), upd_txt, font=f_upd, fill=WHITE)
+    draw.text((bx, by + int(68 * s)), nxt_txt, font=f_nxt, fill=WHITE)
 
     # Right side of small block: Giant Temperature + Condition + City
     tw_t = text_width(draw, temp_str, f_temp_big)
-    draw.text((tx_r - tw_t, r_bot_y + int(10 * s)), temp_str, font=f_temp_big, fill=WHITE)
+    draw.text((tx_r - tw_t, r_bot_y + int(8 * s)), temp_str, font=f_temp_big, fill=WHITE)
 
-    f_wdesc = _fit_font(draw, w_desc, right_col_max, 15 * s, 11 * s, "bold")
+    f_wdesc = _fit_font(draw, w_desc, right_col_max, 17 * s, 12 * s, "bold")
     cw_r = text_width(draw, w_desc, f_wdesc)
-    draw.text((tx_r - cw_r, r_bot_y + int(66 * s)), w_desc, font=f_wdesc, fill=BORDER_LIGHT)
+    draw.text((tx_r - cw_r, r_bot_y + int(65 * s)), w_desc, font=f_wdesc, fill=WHITE)
     if city_lbl:
-        f_city = _fit_font(draw, city_lbl, right_col_max, 12 * s, 9 * s, "bold")
+        f_city = _fit_font(draw, city_lbl, right_col_max, 14 * s, 10 * s, "bold")
         city_trim = truncate_text(draw, city_lbl, f_city, right_col_max)
         cl_w = text_width(draw, city_trim, f_city)
-        draw.text((tx_r - cl_w, r_bot_y + int(88 * s)), city_trim, font=f_city, fill=BORDER_LIGHT)
+        draw.text((tx_r - cl_w, r_bot_y + int(89 * s)), city_trim, font=f_city, fill=WHITE)
 
-    # Subtle bottom divider + synced source (left) + Kindle Battery reminder (right)
-    foot_y = r_bot_y + r_bot_h - int(31 * s)
-    draw.line([(bx, foot_y - int(8 * s)), (tx_r, foot_y - int(8 * s))], fill=GRAY_DARK, width=1)
+    # Bottom divider + synced source (left) + Kindle Battery reminder (right)
+    foot_y = r_bot_y + r_bot_h - int(32 * s)
+    draw.line([(bx, foot_y - int(8 * s)), (tx_r, foot_y - int(8 * s))], fill=WHITE, width=1)
 
     bat = metrics.get("kindle_battery") or {}
     bat_pct = bat.get("pct")
     bat_lbl = str(bat.get("label") or "BAT --")
 
     sync_src = f"SYNC: {metrics['sync_display']}"
-    f_tiny = _fit_font(draw, sync_src, int(inner_bw * 0.56), 12 * s, 9 * s, "bold")
-    draw.text((bx, foot_y), truncate_text(draw, sync_src, f_tiny, int(inner_bw * 0.56)), font=f_tiny, fill=BORDER_LIGHT)
+    f_tiny = _fit_font(draw, sync_src, int(inner_bw * 0.56), 13 * s, 10 * s, "bold")
+    draw.text((bx, foot_y), truncate_text(draw, sync_src, f_tiny, int(inner_bw * 0.56)), font=f_tiny, fill=WHITE)
 
     # Battery icon + remaining days on right of footer
-    f_bat = _fit_font(draw, bat_lbl, int(inner_bw * 0.34), 13 * s, 10 * s, "bold")
+    f_bat = _fit_font(draw, bat_lbl, int(inner_bw * 0.35), 14 * s, 11 * s, "bold")
     bw_txt = text_width(draw, bat_lbl, f_bat)
-    icon_w, icon_h = int(18 * s), int(10 * s)
+    icon_w, icon_h = int(19 * s), int(11 * s)
     tip_w = max(2, int(2 * s))
     total_bat_w = icon_w + tip_w + int(6 * s) + bw_txt
     b_icon_x = tx_r - total_bat_w
     b_icon_y = foot_y + int(2 * s)
     if bat_pct is not None and bat_pct <= 15:
         draw.rounded_rectangle(
-            (b_icon_x - int(6 * s), foot_y - int(2 * s), tx_r + int(4 * s), foot_y + int(16 * s)),
+            (b_icon_x - int(6 * s), foot_y - int(2 * s), tx_r + int(4 * s), foot_y + int(17 * s)),
             radius=int(4 * s),
             fill=WHITE,
         )
         fg_bat = BLACK
     else:
         fg_bat = WHITE
-    draw.rounded_rectangle((b_icon_x, b_icon_y, b_icon_x + icon_w, b_icon_y + icon_h), radius=max(1, int(2 * s)), outline=fg_bat, width=max(1, int(1.5 * s)))
+    draw.rounded_rectangle((b_icon_x, b_icon_y, b_icon_x + icon_w, b_icon_y + icon_h), radius=max(1, int(2 * s)), outline=fg_bat, width=max(1, int(2 * s)))
     draw.rectangle((b_icon_x + icon_w, b_icon_y + int(3 * s), b_icon_x + icon_w + tip_w, b_icon_y + icon_h - int(3 * s)), fill=fg_bat)
     if bat_pct is not None and bat_pct > 0:
         fill_inner = max(2, int(round((icon_w - int(4 * s)) * (bat_pct / 100.0))))
