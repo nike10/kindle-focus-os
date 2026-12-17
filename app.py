@@ -507,6 +507,61 @@ def api_refresh_intel():
     return jsonify({"ok": True, "intel": cache})
 
 
+def _choose_best_steps(
+    z_steps: float | None,
+    i_steps: float | None,
+    all_steps: float | None,
+    dist_km: float,
+    run_km: float,
+) -> int | None:
+    """Pick the most accurate non-double-counted daily step count across Watch (Zepp) and iPhone."""
+    if z_steps is None and i_steps is None and all_steps is None:
+        return None
+    if z_steps is None and i_steps is None:
+        return max(0, int(all_steps))  # type: ignore[arg-type]
+    if z_steps is None and i_steps is not None:
+        return max(0, int(i_steps))
+
+    z = max(0, int(z_steps))  # type: ignore[arg-type]
+    other: int | None = None
+    if i_steps is not None:
+        other = max(0, int(i_steps))
+    elif all_steps is not None:
+        # Shortcuts "no source filter" sums raw samples across Zepp + iPhone.
+        other = max(0, int(all_steps) - z)
+
+    if other is None:
+        return z
+
+    best = max(z, other)
+    # Only combine z + other if both recorded steps, stride check says a single device
+    # cannot explain today's distance (< 1,050 steps/km while mostly walking), and the sum
+    # fits normal walking cadence (1,150-1,950 steps/km).
+    if z > 0 and other > 0 and dist_km >= 0.8 and run_km < dist_km * 0.5:
+        combined = z + other
+        if best < dist_km * 1050 and (dist_km * 1150) <= combined <= (dist_km * 1950):
+            return combined
+    return best
+
+
+def _choose_best_distance(
+    wr_zepp: float | None,
+    wr_iphone: float | None,
+    wr_all: float | None,
+) -> float | None:
+    """Pick the freshest non-double-counted walking+running km across Zepp and iPhone."""
+    if wr_zepp is not None and wr_iphone is not None:
+        return max(wr_zepp, wr_iphone)
+    if wr_zepp is not None and wr_all is not None:
+        wr_other = max(0.0, wr_all - wr_zepp)
+        return max(wr_zepp, wr_other)
+    if wr_iphone is not None:
+        return wr_iphone
+    if wr_all is not None:
+        return wr_all
+    return wr_zepp
+
+
 @app.post("/api/health")
 @require_api_key
 def api_sync_health():
@@ -570,12 +625,6 @@ def api_sync_health():
     z_steps = _num(data.get("steps_zepp"))
     i_steps = _num(data.get("steps_iphone"))
     all_steps = _num(data.get("steps_today"))
-    if z_steps is not None and z_steps > 0:
-        today_entry["steps"] = int(z_steps)
-    elif i_steps is not None and i_steps > 0:
-        today_entry["steps"] = int(i_steps)
-    elif all_steps is not None:
-        today_entry["steps"] = max(0, int(all_steps))
 
     if (v := _num(data.get("steps_yesterday"))) is not None:
         yest_entry["steps"] = max(0, int(v))
@@ -656,15 +705,7 @@ def api_sync_health():
     wr_zepp = _num(data.get("walk_run_zepp_km"))
     wr_iphone = _num(data.get("walk_run_iphone_km"))
     wr_all = _num(data.get("walk_run_today_km"))
-    wr_eff = None
-    if wr_zepp is not None and wr_zepp > today_entry["run_km"] + 0.05:
-        wr_eff = wr_zepp
-    elif wr_iphone is not None and wr_iphone > 0:
-        wr_eff = wr_iphone
-    elif wr_all is not None:
-        wr_eff = wr_all
-    elif wr_zepp is not None:
-        wr_eff = wr_zepp
+    wr_eff = _choose_best_distance(wr_zepp, wr_iphone, wr_all)
 
     if wr_eff is not None:
         wr_clean = max(0.0, round(wr_eff, 2))
@@ -677,6 +718,10 @@ def api_sync_health():
     current_ym = today.strftime("%Y-%m")
     today_walk_eff = today_entry["walk_km"] if (today_entry["walk_km"] > 0 or today_entry["distance_km"] <= 0) else today_entry["distance_km"]
     today_dist_eff = today_entry["distance_km"] if today_entry["distance_km"] > 0 else round(today_walk_eff + today_entry["run_km"], 2)
+
+    best_steps = _choose_best_steps(z_steps, i_steps, all_steps, today_dist_eff, float(today_entry.get("run_km", 0.0) or 0.0))
+    if best_steps is not None:
+        today_entry["steps"] = best_steps
 
     override_specs = [
         ("steps_week", "weekly_steps_override", "iso_week", current_iso_week, "steps", True, today_entry["steps"]),
