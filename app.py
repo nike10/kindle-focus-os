@@ -131,6 +131,57 @@ def _parse_workout_items(raw_val: Any, today_d, now_dt) -> list[dict[str, Any]]:
     return items
 
 
+def _hhmm_to_mins(t_str: str) -> int:
+    try:
+        h, m = t_str.split(":", 1)
+        return int(h) * 60 + int(m)
+    except Exception:
+        return -1
+
+
+def _dedupe_workout_items(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Collapse cross-app duplicate workouts (same date, category, ~same start time & distance)."""
+    kept: list[dict[str, Any]] = []
+    for it in items:
+        matched_idx = None
+        m1 = _hhmm_to_mins(it["time"])
+        d1 = float(it.get("distance_km", 0.0) or 0.0)
+        for idx, prev in enumerate(kept):
+            if prev["date"] != it["date"] or prev["category"] != it["category"]:
+                continue
+            d2 = float(prev.get("distance_km", 0.0) or 0.0)
+            dist_tol = max(0.2, 0.15 * max(d1, d2))
+            if abs(d1 - d2) > dist_tol:
+                continue
+            same_time = (
+                it.get("has_explicit_date")
+                and prev.get("has_explicit_date")
+                and m1 >= 0
+                and _hhmm_to_mins(prev["time"]) >= 0
+                and abs(m1 - _hhmm_to_mins(prev["time"])) <= 15
+            )
+            exact_anon = (
+                not it.get("has_explicit_date")
+                and not prev.get("has_explicit_date")
+                and it["title"].strip().lower() == prev["title"].strip().lower()
+                and d1 == d2
+            )
+            if same_time or exact_anon:
+                if (d1 == 0.0 and d2 == 0.0) and it["title"].strip().lower() != prev["title"].strip().lower():
+                    continue
+                matched_idx = idx
+                break
+        if matched_idx is not None:
+            prev = kept[matched_idx]
+            if d1 > float(prev.get("distance_km", 0.0) or 0.0) or (
+                d1 == float(prev.get("distance_km", 0.0) or 0.0) and len(it["title"]) > len(prev["title"])
+            ):
+                kept[matched_idx] = it
+        else:
+            kept.append(it)
+    return kept
+
+
 def _parse_dated_metric_lines(raw_val: Any, today_d, now_dt) -> dict[str, float]:
     """Parse `[Start Date]|[Value]` lines (e.g. from Shortcuts Group-by-Day) into {YYYY-MM-DD: float}."""
     lines = raw_val if isinstance(raw_val, list) else str(raw_val).splitlines()
@@ -544,22 +595,79 @@ def _choose_best_steps(
     return best
 
 
+def _expected_steps_for_distance(dist_km: float, run_km: float) -> float:
+    run_part = max(0.0, min(dist_km, run_km))
+    walk_part = max(0.0, dist_km - run_part)
+    return walk_part * 1500.0 + run_part * 1150.0
+
+
 def _choose_best_distance(
     wr_zepp: float | None,
     wr_iphone: float | None,
     wr_all: float | None,
+    steps: int = 0,
+    run_km: float = 0.0,
+    walk_wo_km: float = 0.0,
 ) -> float | None:
-    """Pick the freshest non-double-counted walking+running km across Zepp and iPhone."""
-    if wr_zepp is not None and wr_iphone is not None:
-        return max(wr_zepp, wr_iphone)
-    if wr_zepp is not None and wr_all is not None:
-        wr_other = max(0.0, wr_all - wr_zepp)
-        return max(wr_zepp, wr_other)
-    if wr_iphone is not None:
-        return wr_iphone
-    if wr_all is not None:
-        return wr_all
-    return wr_zepp
+    """Pick the freshest non-double-counted walking+running km across Zepp, iPhone, and workout overlaps."""
+    if wr_zepp is not None or wr_iphone is not None:
+        if wr_zepp is not None and wr_iphone is not None:
+            z_km, i_km = max(0.0, wr_zepp), max(0.0, wr_iphone)
+        elif wr_zepp is not None and wr_all is not None:
+            z_km = max(0.0, wr_zepp)
+            i_km = max(0.0, wr_all - z_km)
+        else:
+            return max(0.0, wr_iphone if wr_iphone is not None else wr_zepp)  # type: ignore[arg-type]
+
+        max_single = max(z_km, i_km)
+        combined = z_km + i_km
+        if z_km > 0.05 and i_km > 0.05 and steps > 0:
+            exp_single = _expected_steps_for_distance(max_single, run_km)
+            exp_comb = _expected_steps_for_distance(combined, run_km)
+            if max_single < run_km - 0.05:
+                return round(combined, 2)
+            if (
+                steps > exp_single * 1.22
+                and abs(steps - exp_comb) < abs(steps - exp_single)
+                and steps >= combined * 1050.0
+            ):
+                return round(combined, 2)
+        return round(max_single, 2)
+
+    if wr_all is None:
+        return None
+
+    wr_raw = max(0.0, float(wr_all))
+    if steps <= 0 or (walk_wo_km <= 0.05 and run_km <= 0.05):
+        return round(wr_raw, 2)
+
+    # Unfiltered Apple Health "Walking + Running Distance" adds Zepp Walk/Run workouts on top of iPhone step distance.
+    candidates: list[float] = [wr_raw]
+    for sub in (walk_wo_km, run_km, walk_wo_km + run_km):
+        if sub > 0.05:
+            cand = round(wr_raw - sub, 2)
+            if cand >= max(0.0, run_km - 0.02) and cand not in candidates:
+                candidates.append(cand)
+
+    if len(candidates) <= 1:
+        return round(wr_raw, 2)
+
+    exp_raw = _expected_steps_for_distance(wr_raw, run_km)
+    err_raw = abs(exp_raw - steps)
+    # Only strip overlapping workout distance when raw distance clearly over-predicts actual steps (>15%).
+    if exp_raw <= steps * 1.15:
+        return round(wr_raw, 2)
+
+    best_cand = wr_raw
+    best_err = err_raw
+    for cand in candidates[1:]:
+        if cand > 0.5 and steps > cand * 2150.0:
+            continue
+        err_c = abs(_expected_steps_for_distance(cand, run_km) - steps)
+        if err_c < err_raw * 0.6 and err_c < best_err:
+            best_cand = cand
+            best_err = err_c
+    return round(best_cand, 2)
 
 
 @app.post("/api/health")
@@ -644,8 +752,25 @@ def api_sync_health():
         today_entry["workouts"] = max(0, int(v))
 
     today_str = today.isoformat()
+    walk_wo_by_date: dict[str, float] = {}
+    cycle_wo_by_date: dict[str, float] = {}
+    for ev in health.get("activity_events") or []:
+        if not isinstance(ev, dict) or ev.get("source") != "Apple Health":
+            continue
+        ev_d = ev.get("date")
+        if not ev_d:
+            continue
+        if ev.get("category") == "walk":
+            walk_wo_by_date[ev_d] = round(walk_wo_by_date.get(ev_d, 0.0) + float(ev.get("distance_km", 0.0) or 0.0), 2)
+        elif ev.get("category") == "cycle":
+            cycle_wo_by_date[ev_d] = round(cycle_wo_by_date.get(ev_d, 0.0) + float(ev.get("distance_km", 0.0) or 0.0), 2)
+
     if data.get("workout_lines") not in (None, "", []):
-        w_items = _parse_workout_items(data["workout_lines"], today, now)
+        raw_items = _parse_workout_items(data["workout_lines"], today, now)
+        raw_counts_by_date: dict[str, int] = {}
+        for it in raw_items:
+            raw_counts_by_date[it["date"]] = raw_counts_by_date.get(it["date"], 0) + 1
+        w_items = _dedupe_workout_items(raw_items)
         by_date: dict[str, list[dict[str, Any]]] = {}
         for it in w_items:
             by_date.setdefault(it["date"], []).append(it)
@@ -654,22 +779,33 @@ def api_sync_health():
             by_date[today_str] = []
 
         touched_dates = set(by_date.keys())
+        for td in touched_dates:
+            walk_wo_by_date.pop(td, None)
+            cycle_wo_by_date.pop(td, None)
+
         cur_events = [
             ev for ev in (health.get("activity_events") or [])
             if isinstance(ev, dict) and not (ev.get("source") == "Apple Health" and ev.get("date") in touched_dates)
         ]
+        has_any_wr_today = any(
+            _num(data.get(k)) is not None
+            for k in ("walk_today_km", "walk_run_today_km", "walk_run_zepp_km", "walk_run_iphone_km")
+        )
         for d_s, d_items in by_date.items():
             d_entry = ensure_day(d_s)
             d_run = round(sum(x["distance_km"] for x in d_items if x["category"] == "run"), 2)
             d_cycle = round(sum(x["distance_km"] for x in d_items if x["category"] == "cycle"), 2)
             d_walk = round(sum(x["distance_km"] for x in d_items if x["category"] == "walk"), 2)
+            walk_wo_by_date[d_s] = d_walk
+            cycle_wo_by_date[d_s] = d_cycle
             if d_s != today_str or _num(data.get("run_today_km")) is None:
                 d_entry["run_km"] = d_run
             if d_cycle > 0 and (d_s != today_str or _num(data.get("cycle_today_km")) is None):
                 d_entry["cycle_km"] = d_cycle
-            if d_s != today_str or _num(data.get("workouts_today")) is None:
+            deduped_removed = len(d_items) < raw_counts_by_date.get(d_s, len(d_items))
+            if d_s != today_str or _num(data.get("workouts_today")) is None or deduped_removed:
                 d_entry["workouts"] = len(d_items)
-            if d_walk > 0 and (d_s != today_str or (_num(data.get("walk_today_km")) is None and _num(data.get("walk_run_today_km")) is None)):
+            if d_walk > 0 and (d_s != today_str or not has_any_wr_today):
                 d_entry["walk_km"] = d_walk
             for idx, it in enumerate(d_items):
                 cur_events.append(
@@ -687,31 +823,92 @@ def api_sync_health():
                 )
         health["activity_events"] = cur_events[-300:]
 
-    if data.get("step_lines") not in (None, "", []):
-        for d_s, val in _parse_dated_metric_lines(data["step_lines"], today, now).items():
-            ensure_day(d_s)["steps"] = max(0, int(round(val)))
+    c_zepp = _num(data.get("cycle_zepp_km"))
+    c_iphone = _num(data.get("cycle_iphone_km"))
+    if c_zepp is not None or c_iphone is not None:
+        today_entry["cycle_km"] = max(0.0, round(max(c_zepp or 0.0, c_iphone or 0.0), 2))
+    elif (c_all := _num(data.get("cycle_today_km"))) is not None:
+        c_wo = cycle_wo_by_date.get(today_str, 0.0)
+        if c_wo > 0.2 and 1.85 <= (c_all / c_wo) <= 2.15:
+            today_entry["cycle_km"] = round(c_wo, 2)
+
+    sl_zepp = _parse_dated_metric_lines(data["step_lines_zepp"], today, now) if data.get("step_lines_zepp") not in (None, "", []) else {}
+    sl_iphone = _parse_dated_metric_lines(data["step_lines_iphone"], today, now) if data.get("step_lines_iphone") not in (None, "", []) else {}
+    sl_all = _parse_dated_metric_lines(data["step_lines"], today, now) if data.get("step_lines") not in (None, "", []) else {}
+    step_line_dates = set(sl_zepp) | set(sl_iphone) | set(sl_all)
+    for d_s in step_line_dates:
+        d_entry = ensure_day(d_s)
+        chosen_s = _choose_best_steps(
+            sl_zepp.get(d_s),
+            sl_iphone.get(d_s),
+            sl_all.get(d_s),
+            float(d_entry.get("distance_km", 0.0) or 0.0),
+            float(d_entry.get("run_km", 0.0) or 0.0),
+        )
+        if chosen_s is not None:
+            d_entry["steps"] = chosen_s
 
     if data.get("cycle_lines") not in (None, "", []):
         for d_s, val in _parse_dated_metric_lines(data["cycle_lines"], today, now).items():
-            ensure_day(d_s)["cycle_km"] = max(0.0, round(val, 2))
+            c_wo = cycle_wo_by_date.get(d_s, 0.0)
+            c_clean = max(0.0, round(val, 2))
+            if c_wo > 0.2 and 1.85 <= (c_clean / c_wo) <= 2.15:
+                c_clean = round(c_wo, 2)
+            ensure_day(d_s)["cycle_km"] = c_clean
 
-    if data.get("walk_run_lines") not in (None, "", []):
-        for d_s, val in _parse_dated_metric_lines(data["walk_run_lines"], today, now).items():
-            d_entry = ensure_day(d_s)
-            wr_clean = max(0.0, round(val, 2))
+    wrl_zepp = _parse_dated_metric_lines(data["walk_run_lines_zepp"], today, now) if data.get("walk_run_lines_zepp") not in (None, "", []) else {}
+    wrl_iphone = _parse_dated_metric_lines(data["walk_run_lines_iphone"], today, now) if data.get("walk_run_lines_iphone") not in (None, "", []) else {}
+    wrl_all = _parse_dated_metric_lines(data["walk_run_lines"], today, now) if data.get("walk_run_lines") not in (None, "", []) else {}
+    for d_s in set(wrl_zepp) | set(wrl_iphone) | set(wrl_all):
+        d_entry = ensure_day(d_s)
+        d_run_v = float(d_entry.get("run_km", 0.0) or 0.0)
+        wr_d = _choose_best_distance(
+            wrl_zepp.get(d_s),
+            wrl_iphone.get(d_s),
+            wrl_all.get(d_s),
+            steps=int(d_entry.get("steps", 0) or 0),
+            run_km=d_run_v,
+            walk_wo_km=walk_wo_by_date.get(d_s, 0.0),
+        )
+        if wr_d is not None:
+            wr_clean = max(0.0, round(wr_d, 2))
             d_entry["distance_km"] = wr_clean
-            d_entry["walk_km"] = max(0.0, round(wr_clean - float(d_entry.get("run_km", 0.0) or 0.0), 2))
+            d_entry["walk_km"] = max(0.0, round(wr_clean - d_run_v, 2))
+            if d_s in step_line_dates:
+                refined_s = _choose_best_steps(sl_zepp.get(d_s), sl_iphone.get(d_s), sl_all.get(d_s), wr_clean, d_run_v)
+                if refined_s is not None:
+                    d_entry["steps"] = refined_s
 
     wr_zepp = _num(data.get("walk_run_zepp_km"))
     wr_iphone = _num(data.get("walk_run_iphone_km"))
     wr_all = _num(data.get("walk_run_today_km"))
-    wr_eff = _choose_best_distance(wr_zepp, wr_iphone, wr_all)
+    today_run_val = float(today_entry.get("run_km", 0.0) or 0.0)
+    steps_prov = _choose_best_steps(
+        z_steps,
+        i_steps,
+        all_steps,
+        float(wr_all if wr_all is not None else (today_entry.get("distance_km", 0.0) or 0.0)),
+        today_run_val,
+    )
+    steps_for_dist = steps_prov if steps_prov is not None else int(today_entry.get("steps", 0) or 0)
+    wr_eff = _choose_best_distance(
+        wr_zepp,
+        wr_iphone,
+        wr_all,
+        steps=steps_for_dist,
+        run_km=today_run_val,
+        walk_wo_km=walk_wo_by_date.get(today_str, 0.0),
+    )
 
     if wr_eff is not None:
         wr_clean = max(0.0, round(wr_eff, 2))
         today_entry["distance_km"] = wr_clean
         if _num(data.get("walk_today_km")) is None:
-            today_entry["walk_km"] = max(0.0, round(wr_clean - today_entry["run_km"], 2))
+            today_entry["walk_km"] = max(0.0, round(wr_clean - today_run_val, 2))
+    elif _num(data.get("distance_today_km")) is None and (
+        _num(data.get("walk_today_km")) is not None or _num(data.get("run_today_km")) is not None
+    ):
+        today_entry["distance_km"] = round(float(today_entry.get("walk_km", 0.0) or 0.0) + today_run_val, 2)
 
     today_entry["updated_time"] = now.strftime("%H:%M")
 
@@ -719,7 +916,7 @@ def api_sync_health():
     today_walk_eff = today_entry["walk_km"] if (today_entry["walk_km"] > 0 or today_entry["distance_km"] <= 0) else today_entry["distance_km"]
     today_dist_eff = today_entry["distance_km"] if today_entry["distance_km"] > 0 else round(today_walk_eff + today_entry["run_km"], 2)
 
-    best_steps = _choose_best_steps(z_steps, i_steps, all_steps, today_dist_eff, float(today_entry.get("run_km", 0.0) or 0.0))
+    best_steps = _choose_best_steps(z_steps, i_steps, all_steps, today_dist_eff, today_run_val)
     if best_steps is not None:
         today_entry["steps"] = best_steps
 
