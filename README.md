@@ -47,6 +47,16 @@ Then open:
    - Click **Reload**.
 5. Your dashboard stays live at `https://<username>.pythonanywhere.com` with persistent SQLite storage!
 
+#### Quick Redeploy on PythonAnywhere (after pushing updates to GitHub)
+PythonAnywhere uWSGI caches `app.py` in memory until the WSGI file is touched and woken by a request. Run:
+```bash
+cd ~/kindle-focus && git pull && touch /var/www/nike1302_pythonanywhere_com_wsgi.py && curl -s https://nike1302.pythonanywhere.com/healthz
+```
+Or run the included [`deploy_pa.sh`](deploy_pa.sh) script:
+```bash
+bash ~/kindle-focus/deploy_pa.sh
+```
+
 ### Option B: Render (Free Web Service) + Neon (Free Postgres)
 Render's free web tier wipes local disk on restarts/redeploys, so pair it with a free PostgreSQL database from [neon.tech](https://neon.tech/) (or Supabase):
 1. Push this repo to GitHub.
