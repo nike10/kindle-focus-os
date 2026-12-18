@@ -562,10 +562,10 @@ def _choose_best_steps(
     z_steps: float | None,
     i_steps: float | None,
     all_steps: float | None,
-    dist_km: float,
-    run_km: float,
+    dist_km: float = 0.0,
+    run_km: float = 0.0,
 ) -> int | None:
-    """Pick the most accurate non-double-counted daily step count across Watch (Zepp) and iPhone."""
+    """Pick the freshest non-double-counted daily step count across Watch (Zepp) and iPhone."""
     if z_steps is None and i_steps is None and all_steps is None:
         return None
     if z_steps is None and i_steps is None:
@@ -583,16 +583,7 @@ def _choose_best_steps(
 
     if other is None:
         return z
-
-    best = max(z, other)
-    # Only combine z + other if both recorded steps, stride check says a single device
-    # cannot explain today's distance (< 1,050 steps/km while mostly walking), and the sum
-    # fits normal walking cadence (1,150-1,950 steps/km).
-    if z > 0 and other > 0 and dist_km >= 0.8 and run_km < dist_km * 0.5:
-        combined = z + other
-        if best < dist_km * 1050 and (dist_km * 1150) <= combined <= (dist_km * 1950):
-            return combined
-    return best
+    return max(z, other)
 
 
 def _expected_steps_for_distance(dist_km: float, run_km: float) -> float:
@@ -638,10 +629,16 @@ def _choose_best_distance(
         return None
 
     wr_raw = max(0.0, float(wr_all))
-    if steps <= 0 or (walk_wo_km <= 0.05 and run_km <= 0.05):
+    if steps <= 0:
         return round(wr_raw, 2)
 
-    # Unfiltered Apple Health "Walking + Running Distance" adds Zepp Walk/Run workouts on top of iPhone step distance.
+    exp_raw = _expected_steps_for_distance(wr_raw, run_km)
+    err_raw = abs(exp_raw - steps)
+    # Only strip duplicates when raw distance clearly over-predicts actual steps (>15%).
+    if exp_raw <= steps * 1.15:
+        return round(wr_raw, 2)
+
+    # Unfiltered Apple Health "Walking + Running Distance" can add Zepp workouts OR duplicate passive Zepp + iPhone km.
     candidates: list[float] = [wr_raw]
     for sub in (walk_wo_km, run_km, walk_wo_km + run_km):
         if sub > 0.05:
@@ -649,13 +646,12 @@ def _choose_best_distance(
             if cand >= max(0.0, run_km - 0.02) and cand not in candidates:
                 candidates.append(cand)
 
-    if len(candidates) <= 1:
-        return round(wr_raw, 2)
+    if wr_raw >= 1.5 and exp_raw > steps * 1.45:
+        for h_cand in (round((wr_raw - run_km) / 2.0 + run_km, 2), round(wr_raw / 2.0, 2)):
+            if h_cand >= max(0.0, run_km - 0.02) and h_cand not in candidates:
+                candidates.append(h_cand)
 
-    exp_raw = _expected_steps_for_distance(wr_raw, run_km)
-    err_raw = abs(exp_raw - steps)
-    # Only strip overlapping workout distance when raw distance clearly over-predicts actual steps (>15%).
-    if exp_raw <= steps * 1.15:
+    if len(candidates) <= 1:
         return round(wr_raw, 2)
 
     best_cand = wr_raw
@@ -806,7 +802,8 @@ def api_sync_health():
             if d_s != today_str or _num(data.get("workouts_today")) is None or deduped_removed:
                 d_entry["workouts"] = len(d_items)
             if d_walk > 0 and (d_s != today_str or not has_any_wr_today):
-                d_entry["walk_km"] = d_walk
+                cur_non_run = max(0.0, round(float(d_entry.get("distance_km", 0.0) or 0.0) - d_run, 2))
+                d_entry["walk_km"] = max(d_walk, cur_non_run) if cur_non_run > 0 else d_walk
             for idx, it in enumerate(d_items):
                 cur_events.append(
                     {
@@ -950,6 +947,17 @@ def api_sync_health():
 
     health["last_sync_at"] = now.isoformat(timespec="seconds")
     health["last_sync_source"] = str(data.get("source") or "iPhone Shortcut (Zepp / Apple Health)")[:80]
+    health["last_sync_debug"] = {
+        "steps_zepp": z_steps,
+        "steps_iphone": i_steps,
+        "steps_today_raw": all_steps,
+        "wr_zepp": wr_zepp,
+        "wr_iphone": wr_iphone,
+        "wr_all": wr_all,
+        "walk_wo_today": walk_wo_by_date.get(today_str, 0.0),
+        "chosen_steps": today_entry["steps"],
+        "chosen_dist_km": today_entry["distance_km"],
+    }
 
     storage.save_state(state)
     metrics = compute_metrics(state)
