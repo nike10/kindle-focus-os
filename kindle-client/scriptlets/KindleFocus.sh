@@ -33,13 +33,24 @@ sleep 2
 lipc-set-prop com.lab126.powerd flIntensity "$FRONTLIGHT_LEVEL" 2>/dev/null || true
 stop powerd >/dev/null 2>&1 || true
 
+is_charging() {
+    grep -qiE "Charging|Full" /sys/class/power_supply/*/status 2>/dev/null && return 0
+    grep -q "^1$" /sys/class/power_supply/*usb*/online /sys/class/power_supply/*ac*/online /sys/class/power_supply/*charger*/online 2>/dev/null && return 0
+    return 1
+}
+
 restore_kindle_ui() {
     echo "[$(date)] Exiting Dashboard Mode -> restoring Kindle UI..."
+    start powerd >/dev/null 2>&1 || true
+    sleep 2
+    lipc-set-prop com.lab126.powerd preventScreenSaver 0 2>/dev/null || true
     lipc-set-prop com.lab126.cmd wirelessEnable 1 2>/dev/null || true
     lipc-set-prop com.lab126.wifid enable 1 2>/dev/null || true
-    start powerd >/dev/null 2>&1 || true
     start statusbar >/dev/null 2>&1 || true
+    sleep 1
     lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home >/dev/null 2>&1 || true
+    sleep 1
+    "$FBINK" -c >/dev/null 2>&1 || true
     xrefresh >/dev/null 2>&1 || true
 }
 
@@ -48,6 +59,10 @@ get_battery_pct() {
     [ -z "$b" ] && b=$(cat /sys/class/power_supply/*/capacity 2>/dev/null | head -n 1 | tr -cd '0-9')
     [ -z "$b" ] && b=$(lipc-get-prop com.lab126.powerd battLevel 2>/dev/null | tr -cd '0-9')
     echo "$b"
+}
+
+wifi_ready() {
+    [ "$(lipc-get-prop com.lab126.wifid cmState 2>/dev/null)" = "CONNECTED" ] && ifconfig wlan0 2>/dev/null | grep -q "inet addr:"
 }
 
 fetch_and_draw() {
@@ -61,10 +76,12 @@ fetch_and_draw() {
     fi
 
     # Fast path if Wi-Fi is already up
-    if curl -fsSLk --connect-timeout 5 --max-time 20 "$FETCH_URL" -o "$TMP_IMG"; then
-        "$FBINK" -c -f -g "file=$TMP_IMG" >/dev/null 2>&1
-        echo "[$(date)] Screen updated (fast path, bat=${BAT:-?}%, url ok)."
-        return 0
+    if wifi_ready; then
+        if curl -fsSLk --connect-timeout 5 --max-time 20 "$FETCH_URL" -o "$TMP_IMG"; then
+            "$FBINK" -c -f -g "file=$TMP_IMG" >/dev/null 2>&1
+            echo "[$(date)] Screen updated (fast path, bat=${BAT:-?}%, url ok)."
+            return 0
+        fi
     fi
 
     # Otherwise bring Wi-Fi up and wait for association + DHCP
@@ -75,8 +92,7 @@ fetch_and_draw() {
     attempt=0
     while [ "$attempt" -lt 8 ]; do
         sleep 3
-        state=$(lipc-get-prop com.lab126.wifid cmState 2>/dev/null)
-        if [ "$state" = "CONNECTED" ] && ifconfig wlan0 2>/dev/null | grep -q "inet addr:"; then
+        if wifi_ready; then
             if curl -fsSLk --connect-timeout 5 --max-time 20 "$FETCH_URL" -o "$TMP_IMG"; then
                 "$FBINK" -c -f -g "file=$TMP_IMG" >/dev/null 2>&1
                 echo "[$(date)] Screen updated (attempt $((attempt + 1)), bat=${BAT:-?}%)."
@@ -96,6 +112,25 @@ while true; do
     echo "[$(date)] Refresh cycle starting..."
     fetch_and_draw
 
+    if is_charging; then
+        echo "[$(date)] Charger/USB connected - staying in Dashboard Mode with powerd active..."
+        start powerd >/dev/null 2>&1 || true
+        sleep 1
+        lipc-set-prop com.lab126.powerd preventScreenSaver 1 2>/dev/null || true
+        waited=0
+        while [ "$waited" -lt "$SLEEP_SECONDS" ]; do
+            sleep 10
+            waited=$((waited + 10))
+            if ! is_charging; then
+                echo "[$(date)] Charger disconnected - resuming deep sleep mode..."
+                lipc-set-prop com.lab126.powerd preventScreenSaver 0 2>/dev/null || true
+                stop powerd >/dev/null 2>&1 || true
+                break
+            fi
+        done
+        continue
+    fi
+
     sleep 2
     echo "[$(date)] Entering deep sleep for ${SLEEP_SECONDS}s on /dev/rtc1 (press Power button anytime to exit)..."
     t_before=$(date +%s)
@@ -105,17 +140,15 @@ while true; do
     elapsed=$((t_after - t_before))
     echo "[$(date)] Woke up: rc=$rc elapsed=${elapsed}s"
 
-    # If suspend failed (e.g. USB plugged in), stay on dashboard until user taps the screen to exit
-    if [ "$rc" -ne 0 ] && [ "$elapsed" -lt 5 ]; then
-        echo "[$(date)] Suspend unavailable (USB plugged in?) - tap screen to exit dashboard"
-        dd if=/dev/input/event2 bs=16 count=1 >/dev/null 2>&1
-        restore_kindle_ui
-        exit 0
+    # If woken or blocked because user plugged in a charger, stay on the dashboard!
+    if is_charging; then
+        echo "[$(date)] Woke/kept awake by USB charger - continuing Dashboard Mode."
+        continue
     fi
 
-    # If woken early by Power Button, exit cleanly back to Kindle Library!
+    # If woken early by Power Button (not charging), exit cleanly back to Kindle Library!
     min_alarm=$((SLEEP_SECONDS - 120))
-    if [ "$elapsed" -lt "$min_alarm" ]; then
+    if [ "$rc" -ne 0 ] || [ "$elapsed" -lt "$min_alarm" ]; then
         restore_kindle_ui
         exit 0
     fi
