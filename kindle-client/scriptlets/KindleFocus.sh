@@ -34,8 +34,8 @@ lipc-set-prop com.lab126.powerd flIntensity "$FRONTLIGHT_LEVEL" 2>/dev/null || t
 stop powerd >/dev/null 2>&1 || true
 
 is_charging() {
-    grep -qiE "Charging|Full" /sys/class/power_supply/*/status 2>/dev/null && return 0
-    grep -q "^1$" /sys/class/power_supply/*usb*/online /sys/class/power_supply/*ac*/online /sys/class/power_supply/*charger*/online 2>/dev/null && return 0
+    grep -qiE "^(Charging|Full)$" /sys/class/power_supply/*/status 2>/dev/null && return 0
+    grep -qx "1" /sys/class/power_supply/*usb*/online /sys/class/power_supply/*ac*/online /sys/class/power_supply/*charger*/online 2>/dev/null && return 0
     return 1
 }
 
